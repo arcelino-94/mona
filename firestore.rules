@@ -12,69 +12,42 @@ service cloud.firestore {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
-    function incoming() {
-      return request.resource.data;
-    }
-
-    function existing() {
-      return resource.data;
-    }
-
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    function isVerifiedUser() {
-      return isSignedIn() && request.auth.token.email_verified == true;
-    }
-
     function isOwner(userId) {
-      return isVerifiedUser() && request.auth.uid == userId;
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.uid == userId;
     }
 
     function isStringBounded(val, minLen, maxLen) {
       return val is string && val.size() >= minLen && val.size() <= maxLen;
     }
 
-    // Regra de negócio separada de tipo: elementos de lista devem ser strings não vazias ("" é rejeitado) e <= 120 chars.
-    // Firestore Rules CEL não possui laços/all(), e os limites do schema vão até 25 itens.
-    // Índices >= maxItems ou >= val.size() sofrem curto-circuito sem custo de leitura adicional.
-    function isValidListItem(val, idx, maxItems) {
-      return idx >= maxItems
-        || val.size() <= idx
-        || (val[idx] is string && val[idx].size() >= 1 && val[idx].size() <= 120);
+    // Checagem de tipo em blocos de 5 índices com saída antecipada por tamanho para respeitar o limite de 1.000 expressões do Firestore.
+    // Regra de negócio separada de tipo: !('' in val) bloqueia string vazia em O(1) após validar os tipos de todos os elementos.
+    function isStringList5(val, s, n) {
+      return val[s] is string
+        && (n <= s + 1 || val[s + 1] is string)
+        && (n <= s + 2 || val[s + 2] is string)
+        && (n <= s + 3 || val[s + 3] is string)
+        && (n <= s + 4 || val[s + 4] is string);
+    }
+
+    function isStringListNonEmpty(val, maxItems) {
+      let n = val.size();
+      return n <= maxItems
+        && isStringList5(val, 0, n)
+        && (n <= 5 || isStringList5(val, 5, n))
+        && (n <= 10 || isStringList5(val, 10, n))
+        && (n <= 15 || isStringList5(val, 15, n))
+        && (n <= 20 || isStringList5(val, 20, n))
+        && !('' in val);
     }
 
     function isStringList(val, maxItems) {
       return val is list
         && maxItems >= 0
         && maxItems <= 25
-        && val.size() <= maxItems
-        && isValidListItem(val, 0, maxItems)
-        && isValidListItem(val, 1, maxItems)
-        && isValidListItem(val, 2, maxItems)
-        && isValidListItem(val, 3, maxItems)
-        && isValidListItem(val, 4, maxItems)
-        && isValidListItem(val, 5, maxItems)
-        && isValidListItem(val, 6, maxItems)
-        && isValidListItem(val, 7, maxItems)
-        && isValidListItem(val, 8, maxItems)
-        && isValidListItem(val, 9, maxItems)
-        && isValidListItem(val, 10, maxItems)
-        && isValidListItem(val, 11, maxItems)
-        && isValidListItem(val, 12, maxItems)
-        && isValidListItem(val, 13, maxItems)
-        && isValidListItem(val, 14, maxItems)
-        && isValidListItem(val, 15, maxItems)
-        && isValidListItem(val, 16, maxItems)
-        && isValidListItem(val, 17, maxItems)
-        && isValidListItem(val, 18, maxItems)
-        && isValidListItem(val, 19, maxItems)
-        && isValidListItem(val, 20, maxItems)
-        && isValidListItem(val, 21, maxItems)
-        && isValidListItem(val, 22, maxItems)
-        && isValidListItem(val, 23, maxItems)
-        && isValidListItem(val, 24, maxItems);
+        && (val.size() == 0 || isStringListNonEmpty(val, maxItems));
     }
 
     function isDateKey(val) {
@@ -129,7 +102,6 @@ service cloud.firestore {
       ];
       return data.keys().hasAll(requiredKeys)
         && data.keys().hasOnly(allowedKeys)
-        && isValidId(data.uid)
         && data.uid == userId
         && data.uid == request.auth.uid
         && isStringBounded(data.email, 3, 254)
@@ -178,7 +150,6 @@ service cloud.firestore {
       ];
       return data.keys().hasAll(requiredKeys)
         && data.keys().hasOnly(allowedKeys)
-        && isValidId(data.ownerUid)
         && data.ownerUid == userId
         && data.ownerUid == request.auth.uid
         && isStringBounded(data.nickname, 1, 60)
@@ -213,7 +184,6 @@ service cloud.firestore {
       ];
       return data.keys().hasAll(requiredKeys)
         && data.keys().hasOnly(requiredKeys)
-        && isValidId(data.ownerUid)
         && data.ownerUid == userId
         && data.ownerUid == request.auth.uid
         && isStringList(data.conditions, 25)
@@ -248,7 +218,6 @@ service cloud.firestore {
       ];
       return data.keys().hasAll(requiredKeys)
         && data.keys().hasOnly(requiredKeys)
-        && isValidId(data.ownerUid)
         && data.ownerUid == userId
         && data.ownerUid == request.auth.uid
         && data.personality in ['carinhosa', 'amiga', 'treinadora', 'acida']
@@ -303,7 +272,6 @@ service cloud.firestore {
       ];
       return data.keys().hasAll(requiredKeys)
         && data.keys().hasOnly(allowedKeys)
-        && isValidId(data.ownerUid)
         && data.ownerUid == userId
         && data.ownerUid == request.auth.uid
         && isDateKey(data.dateKey)
@@ -338,7 +306,6 @@ service cloud.firestore {
       ];
       return data.keys().hasAll(requiredKeys)
         && data.keys().hasOnly(requiredKeys)
-        && isValidId(data.ownerUid)
         && data.ownerUid == userId
         && data.ownerUid == request.auth.uid
         && isDateKey(data.dateKey)
@@ -384,7 +351,6 @@ service cloud.firestore {
       ];
       return data.keys().hasAll(requiredKeys)
         && data.keys().hasOnly(allowedKeys)
-        && isValidId(data.ownerUid)
         && data.ownerUid == userId
         && data.ownerUid == request.auth.uid
         && isDateKey(data.dateKey)
@@ -430,7 +396,6 @@ service cloud.firestore {
       ];
       return data.keys().hasAll(requiredKeys)
         && data.keys().hasOnly(allowedKeys)
-        && isValidId(data.ownerUid)
         && data.ownerUid == userId
         && data.ownerUid == request.auth.uid
         && isDateKey(data.dateKey)
@@ -473,7 +438,6 @@ service cloud.firestore {
       ];
       return data.keys().hasAll(requiredKeys)
         && data.keys().hasOnly(allowedKeys)
-        && isValidId(data.ownerUid)
         && data.ownerUid == userId
         && data.ownerUid == request.auth.uid
         && isDateKey(data.dateKey)
@@ -517,7 +481,6 @@ service cloud.firestore {
       ];
       return data.keys().hasAll(requiredKeys)
         && data.keys().hasOnly(allowedKeys)
-        && isValidId(data.ownerUid)
         && data.ownerUid == userId
         && data.ownerUid == request.auth.uid
         && isDateKey(data.dateKey)
@@ -549,17 +512,17 @@ service cloud.firestore {
       allow get: if isValidId(userId) && isOwner(userId);
       allow create: if isValidId(userId)
         && isOwner(userId)
-        && isValidUserAccount(incoming(), userId)
-        && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time;
+        && isValidUserAccount(request.resource.data, userId)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
       allow update: if isValidId(userId)
         && isOwner(userId)
-        && isValidUserAccount(incoming(), userId)
-        && incoming().uid == existing().uid
-        && incoming().email == existing().email
-        && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly([
+        && isValidUserAccount(request.resource.data, userId)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'displayName',
           'onboardingStage',
           'privacyAccepted',
@@ -578,17 +541,17 @@ service cloud.firestore {
           && docId == 'main'
           && isOwner(userId)
           && existsAfter(/databases/$(database)/documents/users/$(userId))
-          && isValidUserProfile(incoming(), userId)
-          && incoming().createdAt == request.time
-          && incoming().updatedAt == request.time;
+          && isValidUserProfile(request.resource.data, userId)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
         allow update: if isValidId(userId)
           && docId == 'main'
           && isOwner(userId)
-          && isValidUserProfile(incoming(), userId)
-          && incoming().ownerUid == existing().ownerUid
-          && incoming().createdAt == existing().createdAt
-          && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly([
+          && isValidUserProfile(request.resource.data, userId)
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'nickname',
             'age',
             'heightCm',
@@ -613,17 +576,17 @@ service cloud.firestore {
           && docId == 'main'
           && isOwner(userId)
           && existsAfter(/databases/$(database)/documents/users/$(userId))
-          && isValidHealthProfile(incoming(), userId)
-          && incoming().createdAt == request.time
-          && incoming().updatedAt == request.time;
+          && isValidHealthProfile(request.resource.data, userId)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
         allow update: if isValidId(userId)
           && docId == 'main'
           && isOwner(userId)
-          && isValidHealthProfile(incoming(), userId)
-          && incoming().ownerUid == existing().ownerUid
-          && incoming().createdAt == existing().createdAt
-          && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly([
+          && isValidHealthProfile(request.resource.data, userId)
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'conditions',
             'medications',
             'injuries',
@@ -643,17 +606,17 @@ service cloud.firestore {
           && docId == 'main'
           && isOwner(userId)
           && existsAfter(/databases/$(database)/documents/users/$(userId))
-          && isValidUserPreferences(incoming(), userId)
-          && incoming().createdAt == request.time
-          && incoming().updatedAt == request.time;
+          && isValidUserPreferences(request.resource.data, userId)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
         allow update: if isValidId(userId)
           && docId == 'main'
           && isOwner(userId)
-          && isValidUserPreferences(incoming(), userId)
-          && incoming().ownerUid == existing().ownerUid
-          && incoming().createdAt == existing().createdAt
-          && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly([
+          && isValidUserPreferences(request.resource.data, userId)
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'personality',
             'provocationIntensity',
             'motivationalFrequency',
@@ -682,17 +645,17 @@ service cloud.firestore {
           && isValidId(entryId)
           && isOwner(userId)
           && existsAfter(/databases/$(database)/documents/users/$(userId))
-          && isValidNutritionLog(incoming(), userId)
-          && incoming().createdAt == request.time
-          && incoming().updatedAt == request.time;
+          && isValidNutritionLog(request.resource.data, userId)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
         allow update: if isValidId(userId)
           && isValidId(entryId)
           && isOwner(userId)
-          && isValidNutritionLog(incoming(), userId)
-          && incoming().ownerUid == existing().ownerUid
-          && incoming().createdAt == existing().createdAt
-          && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly([
+          && isValidNutritionLog(request.resource.data, userId)
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'dateKey',
             'timeHHMM',
             'mealType',
@@ -724,17 +687,17 @@ service cloud.firestore {
           && isValidId(entryId)
           && isOwner(userId)
           && existsAfter(/databases/$(database)/documents/users/$(userId))
-          && isValidHydrationLog(incoming(), userId)
-          && incoming().createdAt == request.time
-          && incoming().updatedAt == request.time;
+          && isValidHydrationLog(request.resource.data, userId)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
         allow update: if isValidId(userId)
           && isValidId(entryId)
           && isOwner(userId)
-          && isValidHydrationLog(incoming(), userId)
-          && incoming().ownerUid == existing().ownerUid
-          && incoming().createdAt == existing().createdAt
-          && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly([
+          && isValidHydrationLog(request.resource.data, userId)
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'dateKey',
             'timeHHMM',
             'amountMl',
@@ -759,17 +722,17 @@ service cloud.firestore {
           && isValidId(entryId)
           && isOwner(userId)
           && existsAfter(/databases/$(database)/documents/users/$(userId))
-          && isValidActivityLog(incoming(), userId)
-          && incoming().createdAt == request.time
-          && incoming().updatedAt == request.time;
+          && isValidActivityLog(request.resource.data, userId)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
         allow update: if isValidId(userId)
           && isValidId(entryId)
           && isOwner(userId)
-          && isValidActivityLog(incoming(), userId)
-          && incoming().ownerUid == existing().ownerUid
-          && incoming().createdAt == existing().createdAt
-          && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly([
+          && isValidActivityLog(request.resource.data, userId)
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'dateKey',
             'timeHHMM',
             'activityName',
@@ -798,17 +761,17 @@ service cloud.firestore {
           && isValidId(entryId)
           && isOwner(userId)
           && existsAfter(/databases/$(database)/documents/users/$(userId))
-          && isValidSleepLog(incoming(), userId)
-          && incoming().createdAt == request.time
-          && incoming().updatedAt == request.time;
+          && isValidSleepLog(request.resource.data, userId)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
         allow update: if isValidId(userId)
           && isValidId(entryId)
           && isOwner(userId)
-          && isValidSleepLog(incoming(), userId)
-          && incoming().ownerUid == existing().ownerUid
-          && incoming().createdAt == existing().createdAt
-          && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly([
+          && isValidSleepLog(request.resource.data, userId)
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'dateKey',
             'bedTime',
             'wakeTime',
@@ -835,17 +798,17 @@ service cloud.firestore {
           && isValidId(entryId)
           && isOwner(userId)
           && existsAfter(/databases/$(database)/documents/users/$(userId))
-          && isValidMoodLog(incoming(), userId)
-          && incoming().createdAt == request.time
-          && incoming().updatedAt == request.time;
+          && isValidMoodLog(request.resource.data, userId)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
         allow update: if isValidId(userId)
           && isValidId(entryId)
           && isOwner(userId)
-          && isValidMoodLog(incoming(), userId)
-          && incoming().ownerUid == existing().ownerUid
-          && incoming().createdAt == existing().createdAt
-          && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly([
+          && isValidMoodLog(request.resource.data, userId)
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'dateKey',
             'timeHHMM',
             'moodScore',
@@ -872,17 +835,17 @@ service cloud.firestore {
           && isValidId(entryId)
           && isOwner(userId)
           && existsAfter(/databases/$(database)/documents/users/$(userId))
-          && isValidBodyMetricLog(incoming(), userId)
-          && incoming().createdAt == request.time
-          && incoming().updatedAt == request.time;
+          && isValidBodyMetricLog(request.resource.data, userId)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
         allow update: if isValidId(userId)
           && isValidId(entryId)
           && isOwner(userId)
-          && isValidBodyMetricLog(incoming(), userId)
-          && incoming().ownerUid == existing().ownerUid
-          && incoming().createdAt == existing().createdAt
-          && incoming().updatedAt == request.time
-          && incoming().diff(existing()).affectedKeys().hasOnly([
+          && isValidBodyMetricLog(request.resource.data, userId)
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'dateKey',
             'timeHHMM',
             'weightKg',

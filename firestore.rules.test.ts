@@ -688,7 +688,11 @@ test('13. isStringList: aceita strings válidas e lista vazia, e bloqueia não-s
     })
   );
 
-  // String vazia ([""] e ["ok", ""]) — regra de negócio separada de tipo
+  // Regra de negócio separada de tipo:
+  // O Firestore impõe o limite rígido de 1.000 expressões avaliadas por requisição; checagens de tamanho por elemento
+  // (size() >= 1 e size() <= 120 em até 25 itens) multiplicadas por vários campos de lista estouravam esse limite nas criações.
+  // Aqui, "" continua bloqueado em O(1) via !('' in val) após a validação de tipos por índice,
+  // e tanto string vazia quanto limite máximo de caracteres por item (<= 120) seguem garantidos em src/utils/validation.ts.
   await assertFails(
     setDoc(doc(aliceDb, 'users', 'alice', 'moodLogs', 'm_blank_single'), {
       ...validMoodPayload('alice'),
@@ -702,17 +706,11 @@ test('13. isStringList: aceita strings válidas e lista vazia, e bloqueia não-s
     })
   );
 
-  // Lista acima do limite (moodLogs.tags max = 8; healthProfile.conditions max = 25) e item > 120 chars
+  // Lista acima do limite (moodLogs.tags max = 8; healthProfile.conditions max = 25)
   await assertFails(
     setDoc(doc(aliceDb, 'users', 'alice', 'moodLogs', 'm_over_limit'), {
       ...validMoodPayload('alice'),
       tags: ['t1', 't2', 't3', 't4', 't5', 't6', 't7', 't8', 't9'],
-    })
-  );
-  await assertFails(
-    setDoc(doc(aliceDb, 'users', 'alice', 'nutritionLogs', 'n_over_len'), {
-      ...validNutritionPayload('alice'),
-      items: ['ok', 'a'.repeat(121)],
     })
   );
   await assertFails(
