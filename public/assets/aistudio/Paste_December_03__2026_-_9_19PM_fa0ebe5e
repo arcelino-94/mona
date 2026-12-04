@@ -1,0 +1,1302 @@
+# VITAL
+## Documento Mestre de Requisitos Funcionais e Técnicos
+**Versão:** 1.0  
+**Tipo:** Especificação de produto e briefing de desenvolvimento  
+**Plataforma inicial:** Progressive Web App (PWA)  
+**Ambiente de desenvolvimento:** Google AI Studio  
+**Stack principal:** React, TypeScript, Firebase e Gemini API individual por usuário
+
+---
+
+# 1. VISÃO GERAL DO PRODUTO
+
+## 1.1. Conceito
+
+VITAL é um diário pessoal de saúde, hábitos e bem-estar, impulsionado por inteligência artificial.
+
+Seu objetivo é acompanhar a rotina do usuário, registrar informações de saúde, interpretar dados, calcular indicadores e oferecer acompanhamento personalizado e proativo.
+
+O aplicativo deve funcionar como um assistente pessoal que conhece os hábitos, preferências, objetivos e histórico do usuário.
+
+Não deve ser apenas um contador de calorias, aplicativo de exercícios ou chatbot.
+
+A inteligência artificial é o principal mecanismo de interação com o produto.
+
+O usuário deve conseguir registrar praticamente tudo por meio de linguagem natural, fotografias ou voz, sem precisar navegar por formulários complexos.
+
+## 1.2. Proposta de valor
+
+**O usuário vive. O VITAL registra, organiza, interpreta e acompanha.**
+
+Exemplos de interações:
+
+- O usuário fotografa o almoço e a IA identifica os alimentos.
+- O usuário informa que caminhou durante 40 minutos e a IA registra a atividade.
+- O usuário conta que dormiu mal e a IA registra a qualidade percebida do sono.
+- O usuário informa que está desanimado e a IA oferece espaço para registrar seu estado emocional.
+- O usuário pergunta quantas calorias consumiu durante a semana e recebe uma resposta baseada em seu histórico.
+- O aplicativo percebe que o usuário costuma registrar o café da manhã às 8h e começa a oferecer lembretes nesse período.
+
+## 1.3. Objetivos principais
+
+1. Facilitar o registro de informações de saúde.
+2. Reduzir o esforço necessário para manter um diário.
+3. Oferecer cálculos nutricionais e energéticos consistentes.
+4. Construir memória contínua e personalizada.
+5. Identificar padrões de comportamento.
+6. Estimular hábitos saudáveis sem culpabilização.
+7. Oferecer acompanhamento proativo.
+8. Permitir personalização da personalidade da IA.
+9. Garantir privacidade e segurança dos dados.
+10. Permitir que cada usuário utilize sua própria chave Gemini API.
+
+---
+
+# 2. PRINCÍPIOS FUNDAMENTAIS DO PRODUTO
+
+O desenvolvimento deve respeitar os seguintes princípios:
+
+### 2.1. Experiência conversacional
+
+O usuário não deve ser obrigado a utilizar formulários para registrar informações que poderia simplesmente contar à IA.
+
+### 2.2. Registro sem atrito
+
+Fotografar, falar ou escrever deve ser suficiente para iniciar um registro.
+
+### 2.3. Inteligência contextual
+
+A IA deve considerar informações anteriores, preferências e objetivos antes de responder.
+
+### 2.4. Proatividade
+
+A IA não deve depender exclusivamente de o usuário iniciar uma conversa.
+
+### 2.5. Transparência
+
+Estimativas devem ser identificadas como estimativas. Informações desconhecidas não podem ser apresentadas como fatos.
+
+### 2.6. Segurança
+
+Cada usuário deve possuir dados isolados e acesso exclusivo ao próprio histórico.
+
+### 2.7. Personalização
+
+A experiência deve se adaptar ao perfil, à rotina e à personalidade de comunicação escolhida.
+
+### 2.8. Autonomia
+
+O usuário deve poder consultar, corrigir, exportar e excluir suas informações.
+
+---
+
+# 3. PLATAFORMA E TECNOLOGIAS
+
+## 3.1. Plataforma
+
+Desenvolver inicialmente como PWA instalável.
+
+Requisitos:
+
+- Responsividade para celulares, tablets e computadores.
+- Instalação na tela inicial.
+- Manifest configurado.
+- Service Worker.
+- HTTPS obrigatório.
+- Experiência mobile-first.
+- Funcionamento básico em conexão instável.
+- Armazenamento local temporário para registros pendentes.
+- Sincronização com Firebase quando houver conexão.
+
+Não desenvolver APK como requisito inicial.
+
+## 3.2. Stack tecnológica
+
+| Camada | Tecnologia |
+|---|---|
+| Frontend | React |
+| Linguagem | TypeScript |
+| Interface | Tailwind CSS |
+| Componentes | Biblioteca acessível e reutilizável |
+| Hospedagem | Firebase Hosting |
+| Autenticação | Firebase Authentication |
+| Banco de dados | Cloud Firestore |
+| Arquivos | Firebase Storage |
+| Backend | Firebase Cloud Functions |
+| IA | Gemini API |
+| Criptografia de chaves | Google Cloud KMS |
+| Notificações | Firebase Cloud Messaging |
+| Agendamentos | Cloud Scheduler e Cloud Functions |
+| Monitoramento | Firebase Crashlytics quando aplicável e Cloud Logging |
+
+Preferir tecnologias compatíveis com o ecossistema Firebase.
+
+## 3.3. Arquitetura
+
+Separar claramente:
+
+- Interface.
+- Serviços de autenticação.
+- Serviços de banco de dados.
+- Motor de inteligência artificial.
+- Motor de cálculos.
+- Sistema de memória.
+- Sistema de notificações.
+- Integrações externas.
+
+Não concentrar todas as regras de negócio em componentes React.
+
+---
+
+# 4. AUTENTICAÇÃO E PERFIL DO USUÁRIO
+
+## 4.1. Login
+
+Implementar autenticação por conta Google utilizando Firebase Authentication.
+
+O sistema deverá:
+
+- Criar o perfil automaticamente no primeiro acesso.
+- Associar todos os registros ao UID autenticado.
+- Manter a sessão de maneira segura.
+- Permitir encerramento de sessão.
+- Permitir exclusão da conta mediante confirmação.
+
+## 4.2. Cadastro inicial
+
+Criar onboarding conversacional e progressivo.
+
+Não apresentar um formulário gigante na primeira utilização.
+
+A IA deverá conduzir uma entrevista inicial dividida em etapas.
+
+### Dados pessoais e físicos
+
+- Nome ou apelido.
+- Data de nascimento ou idade.
+- Altura.
+- Peso atual.
+- Medidas corporais opcionais.
+- Objetivos físicos.
+- Sexo biológico, somente quando necessário para determinado cálculo e sempre com explicação e possibilidade de não informar.
+
+### Alimentação
+
+- Horários habituais das refeições.
+- Quantidade de refeições.
+- Preferências alimentares.
+- Alimentos que não gosta.
+- Restrições.
+- Alergias.
+- Consumo de água.
+- Consumo de álcool.
+- Preferências nutricionais.
+
+### Hábitos
+
+- Fuma?
+- Consome bebidas alcoólicas?
+- Consome cafeína?
+- Pratica atividade física?
+- Trabalha sentado ou em movimento?
+- Horário habitual de acordar.
+- Horário habitual de dormir.
+- Exposição ao sol.
+- Rotina de trabalho.
+- Nível de atividade cotidiana.
+
+### Histórico de saúde
+
+Informações opcionais e voluntárias:
+
+- Condições de saúde informadas.
+- Medicamentos informados.
+- Lesões.
+- Limitações físicas.
+- Histórico familiar.
+- Acompanhamento médico ou nutricional.
+
+Essas informações são dados pessoais sensíveis e exigem consentimento específico e proteção reforçada.
+
+### Objetivos
+
+Permitir selecionar múltiplos objetivos:
+
+- Emagrecimento.
+- Ganho de massa muscular.
+- Redução de gordura corporal.
+- Melhora do condicionamento.
+- Melhora da alimentação.
+- Melhora do sono.
+- Aumento da hidratação.
+- Desenvolvimento de hábitos.
+- Melhora do bem-estar.
+- Acompanhamento geral da saúde.
+
+## 4.3. Perfil editável
+
+Todas as informações devem poder ser modificadas posteriormente.
+
+A IA deve considerar as atualizações sem apagar registros históricos anteriores.
+
+---
+
+# 5. PERSONALIDADE DA INTELIGÊNCIA ARTIFICIAL
+
+O usuário poderá escolher como deseja ser tratado.
+
+Criar quatro personalidades iniciais:
+
+### Acolhedora
+
+Comunicação gentil, carinhosa, paciente e encorajadora.
+
+### Parceira
+
+Comunicação descontraída, informal, bem-humorada e próxima.
+
+### Treinadora
+
+Comunicação direta, objetiva, disciplinada e motivacional.
+
+### Provocadora
+
+Comunicação ácida, irônica, irreverente e provocativa.
+
+Exemplo de estilo:
+
+"Você já negociou com a preguiça três vezes hoje. Ela ganhou todas. Vamos mudar esse placar?"
+
+Permitir personalização de:
+
+- Intensidade da provocação.
+- Frequência de mensagens motivacionais.
+- Utilização de palavrões.
+- Utilização de emojis.
+- Tamanho das respostas.
+- Horários de comunicação.
+- Temas que devem ser evitados.
+- Preferência por incentivo ou cobrança.
+
+A personalidade não altera a precisão dos dados ou os limites de segurança.
+
+A IA jamais deve humilhar o usuário, incentivar restrição alimentar extrema, exercícios perigosos ou culpabilização por peso, alimentação ou condições de saúde.
+
+Deve reconhecer situações em que uma abordagem acolhedora é mais apropriada.
+
+---
+
+# 6. INTELIGÊNCIA ARTIFICIAL E SISTEMA DE MEMÓRIA
+
+Esta é a parte central do VITAL.
+
+A IA deve atuar como assistente pessoal contínuo, e não como um chatbot isolado.
+
+## 6.1. Comportamento híbrido
+
+A IA terá dois modos complementares.
+
+**Modo reativo:**
+
+- Responde às perguntas.
+- Registra informações.
+- Consulta o histórico.
+- Corrige registros.
+- Calcula indicadores.
+- Conversa sobre os objetivos.
+
+**Modo proativo:**
+
+- Inicia interações.
+- Solicita registros pendentes.
+- Faz perguntas contextualizadas.
+- Lembra hábitos.
+- Acompanha metas.
+- Apresenta relatórios.
+- Identifica mudanças de rotina.
+
+O modo proativo deve respeitar as permissões e preferências de notificação.
+
+## 6.2. Memória contínua
+
+Implementar memória persistente com quatro camadas.
+
+### Camada 1: Perfil
+
+Informações relativamente estáveis:
+
+- Dados físicos.
+- Objetivos.
+- Preferências.
+- Restrições.
+- Hábitos habituais.
+- Personalidade escolhida.
+
+### Camada 2: Memória contextual
+
+Informações relevantes extraídas das conversas:
+
+- Preferências descobertas.
+- Mudanças de rotina.
+- Dificuldades recorrentes.
+- Objetivos mencionados.
+- Informações que o usuário deseja manter como referência.
+
+A IA deve distinguir informações confirmadas de hipóteses.
+
+### Camada 3: Histórico completo
+
+Todos os registros estruturados:
+
+- Alimentação.
+- Exercícios.
+- Sono.
+- Hidratação.
+- Humor.
+- Hábitos.
+- Peso.
+- Medidas.
+- Conversas e relatos, conforme consentimento e política de retenção.
+
+### Camada 4: Contexto atual
+
+Informações necessárias para a interação presente:
+
+- Últimas mensagens.
+- Registros recentes.
+- Pendências.
+- Objetivos ativos.
+- Estado atual do diário.
+
+## 6.3. Recuperação inteligente
+
+Não enviar todo o histórico ao Gemini em cada interação.
+
+Criar um mecanismo de recuperação contextual:
+
+1. Identificar a intenção da mensagem.
+2. Determinar quais dados são relevantes.
+3. Consultar Firestore.
+4. Recuperar informações necessárias.
+5. Construir o contexto da interação.
+6. Enviar o contexto ao Gemini.
+7. Processar a resposta e eventuais ações.
+8. Validar as operações.
+9. Atualizar registros e memória.
+
+O histórico original deve permanecer preservado.
+
+Criar resumos periódicos para facilitar a recuperação de informações antigas.
+
+## 6.4. A IA deve utilizar ferramentas
+
+Implementar ferramentas estruturadas para permitir que o Gemini execute ações autorizadas.
+
+Exemplos:
+
+- create_food_entry
+- update_food_entry
+- delete_food_entry
+- create_exercise_entry
+- create_sleep_entry
+- create_hydration_entry
+- create_mood_entry
+- update_user_profile
+- get_daily_summary
+- get_weekly_summary
+- get_nutrition_history
+- get_exercise_history
+- get_sleep_history
+- get_habit_history
+- get_progress_history
+- create_reminder
+- update_reminder
+- generate_progress_report
+
+Toda operação deve ser validada pelo backend.
+
+A IA não pode executar operações arbitrárias no Firestore.
+
+## 6.5. Confirmação de ações
+
+A IA deve solicitar confirmação quando houver:
+
+- Registro com informações importantes incertas.
+- Alteração de dados históricos.
+- Exclusão de registros.
+- Modificação de metas.
+- Alterações de configurações sensíveis.
+
+Para registros simples e suficientemente claros, permitir confirmação rápida.
+
+---
+
+# 7. MÓDULO DE ALIMENTAÇÃO
+
+## 7.1. Formas de registro
+
+- Fotografia.
+- Texto.
+- Voz.
+- Refeições recorrentes.
+- Receitas.
+- Alimentos pesquisados.
+- Informações nutricionais de embalagens.
+
+## 7.2. Fluxo por fotografia
+
+1. Receber imagem.
+2. Identificar alimentos.
+3. Separar componentes da refeição.
+4. Estimar porções.
+5. Identificar incertezas.
+6. Perguntar somente o necessário.
+7. Consultar base nutricional.
+8. Calcular calorias e macronutrientes.
+9. Apresentar estimativa.
+10. Solicitar confirmação quando necessário.
+11. Salvar no diário.
+
+## 7.3. Informações registradas
+
+- Data.
+- Horário.
+- Alimentos.
+- Quantidades.
+- Unidade de medida.
+- Calorias.
+- Proteínas.
+- Carboidratos.
+- Gorduras.
+- Fibras, quando disponíveis.
+- Método de preparo.
+- Origem da informação.
+- Confiança da estimativa.
+- Imagem original, se houver consentimento para armazenamento.
+
+## 7.4. Inteligência contextual
+
+Exemplo:
+
+Usuário: "Comi a mesma coisa de ontem, mas com mais arroz."
+
+A IA deve:
+
+1. Recuperar a refeição anterior.
+2. Identificar os componentes.
+3. Perguntar a quantidade adicional, se necessário.
+4. Atualizar os valores.
+5. Registrar a nova refeição.
+
+## 7.5. Motor nutricional
+
+O Gemini identifica e interpreta.
+
+Um serviço independente realiza os cálculos.
+
+Utilizar uma base nutricional confiável, com possibilidade de adaptação para alimentos brasileiros.
+
+Avaliar TBCA, TACO e outras bases com licenças adequadas.
+
+Não depender exclusivamente de respostas generativas para valores nutricionais.
+
+---
+
+# 8. MÓDULO DE EXERCÍCIOS
+
+## 8.1. Formas de registro
+
+- Texto.
+- Voz.
+- Fotografia.
+- Atividades recorrentes.
+- Integrações externas.
+
+## 8.2. Tipos de atividade
+
+- Musculação.
+- Caminhada.
+- Corrida.
+- Ciclismo.
+- Natação.
+- Dança.
+- Esportes.
+- Alongamento.
+- Atividades domésticas.
+- Outras atividades personalizadas.
+
+## 8.3. Informações
+
+- Atividade.
+- Data.
+- Horário.
+- Duração.
+- Intensidade.
+- Distância, quando aplicável.
+- Grupos musculares.
+- Frequência cardíaca, quando disponível.
+- Calorias estimadas.
+- Origem do registro.
+
+## 8.4. Cálculo energético
+
+Considerar:
+
+- Peso corporal.
+- Tipo de atividade.
+- Duração.
+- Intensidade.
+- Dados fisiológicos disponíveis.
+
+Identificar claramente o gasto como estimativa.
+
+Evitar dupla contagem de calorias entre atividades e gasto energético diário.
+
+---
+
+# 9. MÓDULO DE SONO
+
+Permitir registros por texto, voz ou interação guiada.
+
+Informações:
+
+- Horário de dormir.
+- Horário de acordar.
+- Duração.
+- Interrupções.
+- Qualidade percebida.
+- Sensação ao despertar.
+- Observações.
+
+A IA poderá comparar a regularidade do sono com outros registros.
+
+Não diagnosticar distúrbios do sono.
+
+---
+
+# 10. MÓDULO DE HIDRATAÇÃO
+
+Funcionalidades:
+
+- Registro rápido de água.
+- Quantidade em ml.
+- Histórico diário.
+- Meta individual configurável.
+- Lembretes.
+- Registro por voz.
+- Registro por linguagem natural.
+
+Exemplo:
+
+"Acabei de beber uma garrafa de 500 ml."
+
+A IA registra automaticamente.
+
+---
+
+# 11. MÓDULO DE HUMOR E BEM-ESTAR
+
+Permitir relatos livres.
+
+A IA pode perguntar:
+
+- Como você está hoje?
+- Como está sua disposição?
+- Está se sentindo estressado?
+- Como foi seu dia?
+- Quer registrar alguma coisa que aconteceu?
+
+Registrar:
+
+- Humor.
+- Disposição.
+- Estresse percebido.
+- Observações.
+- Data e horário.
+
+Permitir histórico e visualizações de tendências.
+
+Não utilizar esses registros para produzir diagnósticos psicológicos ou médicos.
+
+---
+
+# 12. MÓDULO DE HÁBITOS
+
+Permitir criar hábitos personalizados.
+
+Exemplos:
+
+- Beber água.
+- Caminhar.
+- Tomar medicamentos conforme prescrição.
+- Dormir em determinado horário.
+- Reduzir consumo de cafeína.
+- Evitar tabagismo.
+- Praticar atividade física.
+
+Cada hábito deverá possuir:
+
+- Nome.
+- Descrição.
+- Frequência.
+- Horário preferencial.
+- Meta.
+- Histórico.
+- Status.
+- Preferências de lembrete.
+
+A IA poderá sugerir novos hábitos, mas não deve criá-los ou alterar metas automaticamente sem autorização.
+
+---
+
+# 13. MÓDULO DE PESO E EVOLUÇÃO CORPORAL
+
+Registrar:
+
+- Peso.
+- Altura.
+- Circunferência abdominal.
+- Outras medidas.
+- Fotografias opcionais.
+- Objetivos.
+- Histórico.
+
+Apresentar:
+
+- Gráficos.
+- Evolução temporal.
+- Comparações.
+- Médias.
+- Tendências.
+
+Não apresentar previsões de emagrecimento como garantias.
+
+Permitir que o usuário escolha quais indicadores deseja acompanhar.
+
+---
+
+# 14. NOTIFICAÇÕES INTELIGENTES
+
+Implementar notificações push utilizando Firebase Cloud Messaging.
+
+Não depender de timers executados no navegador.
+
+## 14.1. Funcionamento
+
+1. Solicitar autorização de notificações em momento apropriado.
+2. Registrar o dispositivo.
+3. Associar token ao usuário autenticado.
+4. Identificar horários habituais.
+5. Programar verificações no backend.
+6. Consultar registros antes do envio.
+7. Enviar notificações quando necessário.
+8. Atualizar ou remover agendamentos.
+
+## 14.2. Aprendizado de rotina
+
+A IA deverá analisar:
+
+- Horários de alimentação.
+- Horários de exercícios.
+- Horários de sono.
+- Frequência de registros.
+- Hábitos recorrentes.
+- Lembretes ignorados.
+- Preferências de comunicação.
+
+Não assumir que a ausência de registro significa que o usuário não realizou a atividade.
+
+## 14.3. Exemplos
+
+"Bom dia! Já tomou água hoje?"
+
+"Você costuma almoçar neste horário. Quer registrar sua refeição?"
+
+"Hoje ainda não registramos nenhuma atividade física. Fez alguma coisa?"
+
+"Está chegando seu horário habitual de dormir. Como foi seu dia?"
+
+## 14.4. Regras
+
+- Respeitar horários silenciosos.
+- Permitir pausar notificações.
+- Permitir configurar frequência.
+- Não enviar lembretes duplicados.
+- Cancelar lembretes quando o registro for realizado.
+- Permitir desativar categorias.
+- Evitar mensagens excessivas.
+
+Considerar diferenças de suporte entre Android, desktop e iOS. No iPhone, orientar a instalação do PWA na tela inicial antes de solicitar notificações.
+
+---
+
+# 15. COMUNICAÇÃO POR VOZ
+
+Disponibilizar voz desde a primeira versão.
+
+## Entrada
+
+Permitir que o usuário fale naturalmente.
+
+Exemplos:
+
+"Hoje comi dois ovos e um cuscuz."
+
+"Fiz musculação durante uma hora."
+
+"Dormi muito mal."
+
+Implementar captura de áudio e processamento por uma solução compatível com o navegador e o backend.
+
+Avaliar suporte à transcrição nativa e processamento de áudio pela Gemini API.
+
+Não depender exclusivamente de uma API de reconhecimento de voz com suporte limitado a determinados navegadores.
+
+## Saída
+
+Permitir que a IA leia suas respostas.
+
+Utilizar inicialmente síntese de voz disponível no navegador, com alternativa de áudio quando necessário.
+
+## Configurações
+
+- Ativar ou desativar voz.
+- Velocidade.
+- Preferência por respostas curtas.
+- Reprodução automática opcional.
+- Controle de volume.
+
+A interface deverá funcionar normalmente sem voz quando o dispositivo não oferecer suporte.
+
+---
+
+# 16. CONEXÃO INDIVIDUAL COM GEMINI API
+
+Este requisito é obrigatório.
+
+Cada usuário deverá conectar sua própria chave Gemini API.
+
+O VITAL não deverá depender de uma chave central fornecida pelo proprietário do aplicativo.
+
+## 16.1. Página de conexão
+
+Criar uma seção chamada:
+
+"Minha inteligência artificial"
+
+Disponibilizar:
+
+- Explicação sobre o funcionamento.
+- Botão para abrir Google AI Studio.
+- Tutorial ilustrado.
+- Campo para inserir a chave.
+- Botão para testar conexão.
+- Identificação do status.
+- Botão para substituir chave.
+- Botão para desconectar.
+
+Link oficial:
+
+https://aistudio.google.com/app/apikey
+
+## 16.2. Tutorial ilustrado
+
+Criar tutorial passo a passo:
+
+1. Abrir Google AI Studio.
+2. Entrar na conta Google.
+3. Acessar a área de API Keys.
+4. Criar uma chave.
+5. Copiar a chave.
+6. Retornar ao VITAL.
+7. Colar a chave.
+8. Testar a conexão.
+
+Utilizar capturas de tela reais e atualizadas, com informações privadas ocultadas.
+
+## 16.3. Segurança da chave
+
+A chave nunca poderá:
+
+- Ficar exposta no JavaScript.
+- Ser armazenada em localStorage.
+- Ser armazenada em sessionStorage.
+- Ser retornada ao frontend depois do cadastro.
+- Aparecer nos logs.
+- Ser incluída em prompts.
+- Ser compartilhada entre usuários.
+
+Implementar:
+
+1. Recebimento por HTTPS.
+2. Autenticação obrigatória.
+3. Validação de propriedade do usuário.
+4. Criptografia em repouso utilizando Cloud KMS.
+5. Armazenamento do conteúdo criptografado.
+6. Descriptografia apenas no backend.
+7. Uso temporário em memória.
+8. Proteção de logs e mensagens de erro.
+9. Limitação de requisições.
+10. Revogação e substituição de chaves.
+
+O backend deve utilizar a chave individual do usuário para realizar chamadas à Gemini API.
+
+Não utilizar uma chave central como fallback silencioso.
+
+Quando a conexão estiver indisponível, informar claramente ao usuário.
+
+A documentação de integração deverá esclarecer que o Google controla suas próprias regras de uso, cotas e cobrança da API.
+
+---
+
+# 17. INTEGRAÇÕES EXTERNAS
+
+Planejar integração futura com:
+
+### Health Connect
+
+Importação de dados de saúde de aplicativos Android compatíveis, mediante autorização.
+
+### Apple Health
+
+Integração futura por meio de uma implementação nativa compatível com HealthKit.
+
+### Wearables
+
+Avaliar integração com dispositivos e plataformas que disponibilizem APIs autorizadas.
+
+A integração com Health Connect e HealthKit não deve ser prometida como funcionalidade nativa de uma PWA pura.
+
+Priorizar uma primeira versão independente dessas integrações.
+
+---
+
+# 18. DASHBOARD E NAVEGAÇÃO
+
+Criar cinco áreas principais:
+
+1. Início.
+2. Assistente IA.
+3. Diário.
+4. Evolução.
+5. Perfil.
+
+## Início
+
+Apresentar:
+
+- Saudação personalizada.
+- Resumo diário.
+- Calorias ingeridas.
+- Gasto energético estimado.
+- Macronutrientes.
+- Hidratação.
+- Sono.
+- Atividades.
+- Pendências.
+- Acesso rápido à IA.
+
+## Assistente IA
+
+Conversa contínua.
+
+Permitir:
+
+- Texto.
+- Voz.
+- Fotografias.
+- Consulta ao histórico.
+- Registro de informações.
+- Correção de registros.
+
+## Diário
+
+Linha do tempo cronológica de acontecimentos e registros.
+
+Permitir editar e consultar informações.
+
+## Evolução
+
+Gráficos e relatórios:
+
+- Alimentação.
+- Exercícios.
+- Peso.
+- Medidas.
+- Sono.
+- Hábitos.
+- Bem-estar.
+
+## Perfil
+
+Configurações:
+
+- Dados pessoais.
+- Saúde.
+- Objetivos.
+- Hábitos.
+- Personalidade.
+- Notificações.
+- Voz.
+- API Gemini.
+- Privacidade.
+- Exportação.
+- Exclusão de conta.
+
+---
+
+# 19. RELATÓRIOS INTELIGENTES
+
+A IA deve gerar:
+
+### Resumo diário
+
+O que aconteceu durante o dia.
+
+### Resumo semanal
+
+Evolução dos indicadores, frequência e consistência.
+
+### Resumo mensal
+
+Comparação entre períodos e tendências.
+
+### Relatório personalizado
+
+Respostas a perguntas como:
+
+- Como foi minha alimentação nos últimos 30 dias?
+- Quantas vezes pratiquei exercícios?
+- Como está minha regularidade de sono?
+- Qual foi minha evolução de peso?
+- Quais hábitos estou mantendo?
+- O que mudou desde que comecei a usar o VITAL?
+
+Todos os relatórios devem utilizar informações reais armazenadas.
+
+A IA deve informar quando os dados forem insuficientes.
+
+---
+
+# 20. ESTRUTURA DO FIRESTORE
+
+Organizar os dados por usuário.
+
+Estrutura sugerida:
+
+users/{uid}
+
+Subcoleções:
+
+- profile
+- healthProfile
+- habits
+- foodEntries
+- exerciseEntries
+- sleepEntries
+- hydrationEntries
+- moodEntries
+- bodyMeasurements
+- conversations
+- memories
+- reminders
+- progressReports
+- aiCredentials
+- notificationTokens
+- preferences
+
+Cada registro deverá possuir:
+
+- Identificador.
+- UID do proprietário.
+- Data de criação.
+- Data do evento.
+- Data de atualização.
+- Origem.
+- Status de validação.
+- Dados específicos do registro.
+
+As regras de segurança deverão impedir qualquer acesso cruzado entre usuários.
+
+Operações privilegiadas deverão ocorrer exclusivamente no backend.
+
+Não utilizar o frontend como autoridade para definir o UID proprietário de uma operação.
+
+---
+
+# 21. PRIVACIDADE, SEGURANÇA E LGPD
+
+O VITAL trabalhará com informações pessoais e dados sensíveis de saúde.
+
+Implementar:
+
+- Consentimento específico.
+- Política de privacidade.
+- Termos de uso.
+- Controle de acesso.
+- Criptografia.
+- Proteção das chaves.
+- Isolamento dos usuários.
+- Registro de operações administrativas.
+- Exportação de dados.
+- Exclusão de dados.
+- Gestão de consentimento.
+- Política de retenção.
+- Proteção de imagens e áudios.
+
+O usuário deverá poder excluir seus dados e solicitar a exclusão da conta.
+
+As informações não poderão ser compartilhadas com outros usuários.
+
+Não utilizar dados pessoais para treinamento de modelos sem base legal e consentimento adequado.
+
+O aplicativo deverá ser apresentado como ferramenta de registro, organização e acompanhamento pessoal, não como substituto de profissionais de saúde.
+
+Implementar limites para orientações médicas e situações de emergência.
+
+---
+
+# 22. DESIGN E EXPERIÊNCIA VISUAL
+
+Direção visual:
+
+- Moderna.
+- Minimalista.
+- Premium.
+- Acolhedora sem parecer infantil.
+- Tecnológica.
+- Fácil de navegar.
+- Mobile-first.
+
+Evitar aparência de planilha ou painel corporativo.
+
+Utilizar:
+
+- Cards.
+- Gráficos.
+- Indicadores visuais.
+- Ícones consistentes.
+- Hierarquia clara.
+- Animações discretas.
+- Estados de carregamento.
+- Feedback de ações.
+
+A interface deve dar destaque à interação com a IA.
+
+Não sobrecarregar a tela inicial com indicadores.
+
+Utilizar cores e contrastes acessíveis.
+
+O design deve ser consistente em todas as páginas.
+
+---
+
+# 23. REGRAS DE CÁLCULO
+
+Implementar um motor de cálculos independente da IA.
+
+### Alimentação
+
+Somar calorias e macronutrientes dos alimentos registrados.
+
+### Gasto energético
+
+Diferenciar:
+
+- Metabolismo basal estimado.
+- Gasto energético diário estimado.
+- Atividades físicas registradas.
+- Gasto adicional estimado.
+
+Evitar dupla contagem.
+
+### Saldo energético
+
+Apresentar consumo e gasto separadamente.
+
+Quando apresentar déficit ou superávit, explicar os componentes utilizados e as limitações da estimativa.
+
+### Metas
+
+Permitir metas personalizadas e revisão mediante autorização.
+
+Não apresentar cálculos como medições clínicas.
+
+---
+
+# 24. ESTADOS E TRATAMENTO DE ERROS
+
+A aplicação deverá lidar com:
+
+- API Gemini não configurada.
+- Chave inválida.
+- Limite de utilização da API.
+- Erro de conexão.
+- Falha de sincronização.
+- Falha no upload.
+- Falha de notificações.
+- Dados incompletos.
+- Respostas inválidas da IA.
+- Registros duplicados.
+
+As mensagens devem ser claras e oferecer uma ação possível.
+
+Não perder registros quando houver instabilidade de conexão.
+
+Não informar que um registro foi salvo antes da confirmação do backend.
+
+---
+
+# 25. FASES DE DESENVOLVIMENTO
+
+## Fase 1: Fundação
+
+- Configuração do projeto.
+- React e TypeScript.
+- PWA.
+- Firebase.
+- Autenticação Google.
+- Estrutura de dados.
+- Design system.
+- Navegação.
+
+## Fase 2: Inteligência artificial
+
+- Conexão individual Gemini.
+- Tutorial de API.
+- Backend seguro.
+- Chat.
+- Memória contextual.
+- Ferramentas estruturadas.
+- Texto e voz.
+
+## Fase 3: Diário de saúde
+
+- Alimentação.
+- Exercícios.
+- Sono.
+- Hidratação.
+- Humor.
+- Hábitos.
+- Peso e medidas.
+
+## Fase 4: Inteligência adaptativa
+
+- Recuperação de histórico.
+- Aprendizado de horários.
+- Personalidade.
+- Perguntas proativas.
+- Relatórios.
+- Recomendações contextualizadas.
+
+## Fase 5: Notificações
+
+- Service Worker.
+- Firebase Cloud Messaging.
+- Registro de dispositivos.
+- Agendamentos.
+- Regras de lembretes.
+- Preferências.
+
+## Fase 6: Finalização
+
+- Testes funcionais.
+- Testes de segurança.
+- Testes mobile.
+- Testes de sincronização.
+- Testes de notificações.
+- Testes de uso da API individual.
+- Revisão de privacidade.
+- Publicação.
+
+---
+
+# 26. CRITÉRIOS DE ACEITAÇÃO
+
+O VITAL somente poderá ser considerado funcionalmente pronto quando:
+
+1. O usuário conseguir entrar com Google.
+2. O usuário conseguir cadastrar seu perfil.
+3. O usuário conseguir conectar sua própria API.
+4. A chave não estiver exposta no navegador.
+5. O usuário conseguir conversar com a IA.
+6. A IA conseguir registrar dados estruturados.
+7. O usuário conseguir registrar alimentos por fotografia.
+8. A IA conseguir perguntar sobre quantidades incertas.
+9. Os cálculos forem realizados pelo motor de cálculo.
+10. O usuário conseguir registrar exercícios.
+11. O usuário conseguir registrar sono e hidratação.
+12. O usuário conseguir registrar humor e hábitos.
+13. Os dados forem persistidos na nuvem.
+14. A IA conseguir consultar o histórico.
+15. A memória continuar disponível entre sessões.
+16. O usuário conseguir interagir por voz.
+17. O aplicativo apresentar relatórios.
+18. O sistema enviar notificações push nos dispositivos compatíveis e autorizados.
+19. Os lembretes respeitarem as preferências.
+20. Os dados de usuários diferentes permanecerem isolados.
+21. O usuário conseguir exportar e excluir suas informações.
+22. O aplicativo funcionar como PWA instalável.
+
+---
+
+# 27. INSTRUÇÕES AO GOOGLE AI STUDIO
+
+Você atuará como arquiteto de software, engenheiro full-stack, especialista em Firebase, desenvolvedor React/TypeScript e engenheiro de inteligência artificial.
+
+Sua missão é desenvolver o VITAL seguindo integralmente este documento.
+
+REGRAS OBRIGATÓRIAS:
+
+1. Não simplifique a proposta transformando o VITAL em um contador de calorias.
+2. Não substitua funcionalidades por telas ilustrativas.
+3. Não utilize dados fictícios como se fossem dados reais.
+4. Não simule funcionalidades que não estejam implementadas.
+5. Não exponha chaves de API.
+6. Não coloque credenciais no frontend.
+7. Não utilize o Gemini como substituto do motor de cálculos.
+8. Não crie acesso irrestrito ao Firestore.
+9. Não implemente notificações que dependam exclusivamente do navegador aberto.
+10. Não descarte registros históricos ao atualizar informações.
+11. Utilize TypeScript e componentes reutilizáveis.
+12. Separe frontend, backend, serviços e regras de negócio.
+13. Valide entradas e saídas da IA.
+14. Utilize operações estruturadas e controladas.
+15. Documente as integrações e configurações necessárias.
+
+## Estratégia de execução
+
+Não tente implementar o produto inteiro em um único passo.
+
+Primeiro:
+
+- Analise a arquitetura.
+- Identifique dependências.
+- Proponha a estrutura de diretórios.
+- Defina os modelos de dados.
+- Defina os serviços.
+- Identifique as configurações Firebase necessárias.
+- Apresente o plano de execução.
+
+Depois, desenvolva cada fase de maneira incremental.
+
+Ao terminar cada fase:
+
+- Execute testes.
+- Verifique erros.
+- Confirme persistência dos dados.
+- Valide integração entre frontend e backend.
+- Documente o que foi concluído.
+- Informe o que ainda depende de configuração externa.
+
+Nunca declare uma funcionalidade concluída se ela estiver apenas representada visualmente.
+
+## Resultado esperado
+
+Entregar uma aplicação PWA funcional, responsiva, segura, com integração real ao Firebase e à Gemini API individual de cada usuário.
+
+O produto deve oferecer uma experiência conversacional natural, memória persistente, acompanhamento proativo, registros inteligentes e histórico completo.
+
+A prioridade máxima é construir uma base sólida, escalável e segura, capaz de receber novos módulos sem precisar reconstruir a arquitetura.
+
+**VITAL: seu corpo, sua rotina, sua evolução.**

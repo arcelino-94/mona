@@ -1,0 +1,295 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Documento raiz da conta do usuário MONA com estado de onboarding e consentimentos LGPD.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "onboardingStage": {
+          "type": "string",
+          "enum": ["not_started", "in_progress", "completed"]
+        },
+        "privacyAccepted": {
+          "type": "boolean"
+        },
+        "privacyVersion": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "privacyAcceptedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "healthDataConsentAccepted": {
+          "type": "boolean"
+        },
+        "healthDataConsentAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "onboardingStage",
+        "privacyAccepted",
+        "privacyVersion",
+        "healthDataConsentAccepted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Camada 1 de perfil da MONA: dados pessoais, físicos, objetivos e rotina alimentar.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nickname": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "age": {
+          "type": "integer"
+        },
+        "heightCm": {
+          "type": "number"
+        },
+        "currentWeightKg": {
+          "type": "number"
+        },
+        "biologicalSex": {
+          "type": "string",
+          "enum": ["female", "male", "not_informed"]
+        },
+        "goals": {
+          "type": "array"
+        },
+        "workRoutine": {
+          "type": "string",
+          "enum": ["sedentary", "mixed", "active", "not_informed"]
+        },
+        "wakeTimeHabitual": {
+          "type": "string",
+          "maxLength": 5
+        },
+        "sleepTimeHabitual": {
+          "type": "string",
+          "maxLength": 5
+        },
+        "dailyWaterGoalMl": {
+          "type": "integer"
+        },
+        "dietaryRestrictions": {
+          "type": "array"
+        },
+        "allergies": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "nickname",
+        "biologicalSex",
+        "goals",
+        "workRoutine",
+        "dailyWaterGoalMl",
+        "dietaryRestrictions",
+        "allergies",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "HealthProfile": {
+      "title": "HealthProfile",
+      "description": "Dados pessoais sensíveis de saúde (LGPD Art. 11) com consentimento específico e controle de envio à IA.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "conditions": {
+          "type": "array"
+        },
+        "medications": {
+          "type": "array"
+        },
+        "injuries": {
+          "type": "array"
+        },
+        "physicalLimitations": {
+          "type": "array"
+        },
+        "medicalFollowUp": {
+          "type": "boolean"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "allowAiContext": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "conditions",
+        "medications",
+        "injuries",
+        "physicalLimitations",
+        "medicalFollowUp",
+        "notes",
+        "allowAiContext",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "Preferências de personalidade da MONA, tema visual, voz e lembretes locais.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "personality": {
+          "type": "string",
+          "enum": ["carinhosa", "amiga", "treinadora", "acida"]
+        },
+        "provocationIntensity": {
+          "type": "integer"
+        },
+        "motivationalFrequency": {
+          "type": "string",
+          "enum": ["low", "medium", "high"]
+        },
+        "allowProfanity": {
+          "type": "boolean"
+        },
+        "useEmojis": {
+          "type": "boolean"
+        },
+        "responseLength": {
+          "type": "string",
+          "enum": ["short", "medium", "detailed"]
+        },
+        "encouragementStyle": {
+          "type": "string",
+          "enum": ["support", "accountability"]
+        },
+        "avoidedTopics": {
+          "type": "array"
+        },
+        "themeMode": {
+          "type": "string",
+          "enum": ["light", "dark", "system"]
+        },
+        "proactiveOnOpen": {
+          "type": "boolean"
+        },
+        "quietHoursStart": {
+          "type": "string",
+          "maxLength": 5
+        },
+        "quietHoursEnd": {
+          "type": "string",
+          "maxLength": 5
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "personality",
+        "provocationIntensity",
+        "motivationalFrequency",
+        "allowProfanity",
+        "useEmojis",
+        "responseLength",
+        "encouragementStyle",
+        "avoidedTopics",
+        "themeMode",
+        "proactiveOnOpen",
+        "quietHoursStart",
+        "quietHoursEnd",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Conta autenticada do usuário e registro de consentimentos LGPD."
+    },
+    "/users/{userId}/profile/{docId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Perfil pessoal, físico, objetivos e rotina alimentar (documento singleton 'main')."
+    },
+    "/users/{userId}/healthProfile/{docId}": {
+      "schema": { "$ref": "#/entities/HealthProfile" },
+      "description": "Histórico de saúde voluntário e sensível (documento singleton 'main')."
+    },
+    "/users/{userId}/preferences/{docId}": {
+      "schema": { "$ref": "#/entities/UserPreferences" },
+      "description": "Preferências de personalidade da MONA, tema e notificações na abertura (documento singleton 'main')."
+    }
+  }
+}

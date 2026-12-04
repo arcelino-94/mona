@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="MONA">
+  <defs>
+    <linearGradient id="mona-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5B2358" />
+      <stop offset="100%" stop-color="#341338" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#mona-bg)" />
+  <circle cx="256" cy="256" r="126" fill="none" stroke="#E8D6F5" stroke-width="28" opacity="0.92" />
+  <circle cx="238" cy="272" r="56" fill="#D8C2EB" opacity="0.72" />
+  <circle cx="294" cy="218" r="42" fill="#C25970" />
+</svg>

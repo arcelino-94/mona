@@ -1,0 +1,341 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1 / Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global hardened primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isStringBounded(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isStringList(val, maxItems) {
+      return val is list && val.size() <= maxItems && (val.size() == 0 || (val[0] is string && val[0].size() <= 120));
+    }
+
+    // Validation Blueprint: UserAccount (/users/{userId})
+    function isValidUserAccount(data, userId) {
+      let requiredKeys = [
+        'uid',
+        'email',
+        'displayName',
+        'onboardingStage',
+        'privacyAccepted',
+        'privacyVersion',
+        'healthDataConsentAccepted',
+        'createdAt',
+        'updatedAt'
+      ];
+      let allowedKeys = [
+        'uid',
+        'email',
+        'displayName',
+        'onboardingStage',
+        'privacyAccepted',
+        'privacyVersion',
+        'privacyAcceptedAt',
+        'healthDataConsentAccepted',
+        'healthDataConsentAt',
+        'createdAt',
+        'updatedAt'
+      ];
+      return data.keys().hasAll(requiredKeys)
+        && data.keys().hasOnly(allowedKeys)
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && isStringBounded(data.email, 3, 254)
+        && data.email == request.auth.token.email
+        && isStringBounded(data.displayName, 1, 120)
+        && data.onboardingStage in ['not_started', 'in_progress', 'completed']
+        && data.privacyAccepted is bool
+        && isStringBounded(data.privacyVersion, 1, 24)
+        && (!('privacyAcceptedAt' in data) || data.privacyAcceptedAt is timestamp)
+        && data.healthDataConsentAccepted is bool
+        && (!('healthDataConsentAt' in data) || data.healthDataConsentAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: UserProfile (/users/{userId}/profile/main)
+    function isValidUserProfile(data, userId) {
+      let requiredKeys = [
+        'ownerUid',
+        'nickname',
+        'biologicalSex',
+        'goals',
+        'workRoutine',
+        'dailyWaterGoalMl',
+        'dietaryRestrictions',
+        'allergies',
+        'createdAt',
+        'updatedAt'
+      ];
+      let allowedKeys = [
+        'ownerUid',
+        'nickname',
+        'age',
+        'heightCm',
+        'currentWeightKg',
+        'biologicalSex',
+        'goals',
+        'workRoutine',
+        'wakeTimeHabitual',
+        'sleepTimeHabitual',
+        'dailyWaterGoalMl',
+        'dietaryRestrictions',
+        'allergies',
+        'createdAt',
+        'updatedAt'
+      ];
+      return data.keys().hasAll(requiredKeys)
+        && data.keys().hasOnly(allowedKeys)
+        && isValidId(data.ownerUid)
+        && data.ownerUid == userId
+        && data.ownerUid == request.auth.uid
+        && isStringBounded(data.nickname, 1, 60)
+        && (!('age' in data) || (data.age is int && data.age >= 13 && data.age <= 120))
+        && (!('heightCm' in data) || (data.heightCm is number && data.heightCm >= 80 && data.heightCm <= 250))
+        && (!('currentWeightKg' in data) || (data.currentWeightKg is number && data.currentWeightKg >= 20 && data.currentWeightKg <= 400))
+        && data.biologicalSex in ['female', 'male', 'not_informed']
+        && isStringList(data.goals, 10)
+        && data.workRoutine in ['sedentary', 'mixed', 'active', 'not_informed']
+        && (!('wakeTimeHabitual' in data) || (data.wakeTimeHabitual is string && data.wakeTimeHabitual.size() <= 5 && data.wakeTimeHabitual.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')))
+        && (!('sleepTimeHabitual' in data) || (data.sleepTimeHabitual is string && data.sleepTimeHabitual.size() <= 5 && data.sleepTimeHabitual.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')))
+        && data.dailyWaterGoalMl is int
+        && data.dailyWaterGoalMl >= 500
+        && data.dailyWaterGoalMl <= 10000
+        && isStringList(data.dietaryRestrictions, 20)
+        && isStringList(data.allergies, 20)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: HealthProfile (/users/{userId}/healthProfile/main)
+    function isValidHealthProfile(data, userId) {
+      let requiredKeys = [
+        'ownerUid',
+        'conditions',
+        'medications',
+        'injuries',
+        'physicalLimitations',
+        'medicalFollowUp',
+        'notes',
+        'allowAiContext',
+        'createdAt',
+        'updatedAt'
+      ];
+      return data.keys().hasAll(requiredKeys)
+        && data.keys().hasOnly(requiredKeys)
+        && isValidId(data.ownerUid)
+        && data.ownerUid == userId
+        && data.ownerUid == request.auth.uid
+        && isStringList(data.conditions, 25)
+        && isStringList(data.medications, 25)
+        && isStringList(data.injuries, 25)
+        && isStringList(data.physicalLimitations, 25)
+        && data.medicalFollowUp is bool
+        && isStringBounded(data.notes, 0, 600)
+        && data.allowAiContext is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: UserPreferences (/users/{userId}/preferences/main)
+    function isValidUserPreferences(data, userId) {
+      let requiredKeys = [
+        'ownerUid',
+        'personality',
+        'provocationIntensity',
+        'motivationalFrequency',
+        'allowProfanity',
+        'useEmojis',
+        'responseLength',
+        'encouragementStyle',
+        'avoidedTopics',
+        'themeMode',
+        'proactiveOnOpen',
+        'quietHoursStart',
+        'quietHoursEnd',
+        'createdAt',
+        'updatedAt'
+      ];
+      return data.keys().hasAll(requiredKeys)
+        && data.keys().hasOnly(requiredKeys)
+        && isValidId(data.ownerUid)
+        && data.ownerUid == userId
+        && data.ownerUid == request.auth.uid
+        && data.personality in ['carinhosa', 'amiga', 'treinadora', 'acida']
+        && data.provocationIntensity is int
+        && data.provocationIntensity >= 1
+        && data.provocationIntensity <= 3
+        && data.motivationalFrequency in ['low', 'medium', 'high']
+        && data.allowProfanity is bool
+        && data.useEmojis is bool
+        && data.responseLength in ['short', 'medium', 'detailed']
+        && data.encouragementStyle in ['support', 'accountability']
+        && isStringList(data.avoidedTopics, 15)
+        && data.themeMode in ['light', 'dark', 'system']
+        && data.proactiveOnOpen is bool
+        && data.quietHoursStart is string && data.quietHoursStart.size() == 5 && data.quietHoursStart.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+        && data.quietHoursEnd is string && data.quietHoursEnd.size() == 5 && data.quietHoursEnd.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow list: if false;
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserAccount(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'onboardingStage',
+          'privacyAccepted',
+          'privacyVersion',
+          'privacyAcceptedAt',
+          'healthDataConsentAccepted',
+          'healthDataConsentAt',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      match /profile/{docId} {
+        allow list: if false;
+        allow get: if isValidId(userId) && docId == 'main' && isOwner(userId);
+        allow create: if isValidId(userId)
+          && docId == 'main'
+          && isOwner(userId)
+          && existsAfter(/databases/$(database)/documents/users/$(userId))
+          && isValidUserProfile(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && docId == 'main'
+          && isOwner(userId)
+          && isValidUserProfile(incoming(), userId)
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'nickname',
+            'age',
+            'heightCm',
+            'currentWeightKg',
+            'biologicalSex',
+            'goals',
+            'workRoutine',
+            'wakeTimeHabitual',
+            'sleepTimeHabitual',
+            'dailyWaterGoalMl',
+            'dietaryRestrictions',
+            'allergies',
+            'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && docId == 'main' && isOwner(userId);
+      }
+
+      match /healthProfile/{docId} {
+        allow list: if false;
+        allow get: if isValidId(userId) && docId == 'main' && isOwner(userId);
+        allow create: if isValidId(userId)
+          && docId == 'main'
+          && isOwner(userId)
+          && existsAfter(/databases/$(database)/documents/users/$(userId))
+          && isValidHealthProfile(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && docId == 'main'
+          && isOwner(userId)
+          && isValidHealthProfile(incoming(), userId)
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'conditions',
+            'medications',
+            'injuries',
+            'physicalLimitations',
+            'medicalFollowUp',
+            'notes',
+            'allowAiContext',
+            'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && docId == 'main' && isOwner(userId);
+      }
+
+      match /preferences/{docId} {
+        allow list: if false;
+        allow get: if isValidId(userId) && docId == 'main' && isOwner(userId);
+        allow create: if isValidId(userId)
+          && docId == 'main'
+          && isOwner(userId)
+          && existsAfter(/databases/$(database)/documents/users/$(userId))
+          && isValidUserPreferences(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && docId == 'main'
+          && isOwner(userId)
+          && isValidUserPreferences(incoming(), userId)
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'personality',
+            'provocationIntensity',
+            'motivationalFrequency',
+            'allowProfanity',
+            'useEmojis',
+            'responseLength',
+            'encouragementStyle',
+            'avoidedTopics',
+            'themeMode',
+            'proactiveOnOpen',
+            'quietHoursStart',
+            'quietHoursEnd',
+            'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && docId == 'main' && isOwner(userId);
+      }
+    }
+  }
+}

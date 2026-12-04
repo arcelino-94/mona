@@ -1,0 +1,6 @@
+{
+  "name": "MONA",
+  "description": "Monitoramento Organizado de Nutrição e Atividade — assistente pessoal de saúde, hábitos e autocuidado.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
