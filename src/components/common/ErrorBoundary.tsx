@@ -29,13 +29,19 @@ export class ErrorBoundary extends React.Component<
     if (this.state.hasError) {
       let friendlyMessage =
         'Algo saiu do esperado ao carregar seus dados. Você pode tentar recarregar o aplicativo.';
-      try {
-        const parsed = JSON.parse(this.state.message) as { error?: string; operationType?: string };
-        if (parsed.error && parsed.operationType) {
-          friendlyMessage = `Não foi possível concluir a operação (${parsed.operationType}) no banco de dados: ${parsed.error}`;
+      const trimmed = this.state.message.trim();
+      if (trimmed && !trimmed.startsWith('{') && !trimmed.includes('users/')) {
+        friendlyMessage = trimmed;
+      } else {
+        try {
+          const parsed = JSON.parse(trimmed) as { error?: string };
+          if (parsed.error?.includes('Missing or insufficient permissions')) {
+            friendlyMessage =
+              'As novas regras de sincronização ainda precisam ser publicadas no Firebase. Recarregue o app para continuar no modo local seguro.';
+          }
+        } catch {
+          // Non-JSON error message
         }
-      } catch {
-        // Non-JSON error message
       }
 
       return (

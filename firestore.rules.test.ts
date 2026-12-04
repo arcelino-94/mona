@@ -721,4 +721,275 @@ test('13. isStringList: aceita strings válidas e lista vazia, e bloqueia não-s
   );
 });
 
+test('14. Etapa 2.1 perfil e preferências: aceita novos campos proativos, remoção de pausa e rejeita valores inválidos', async () => {
+  const aliceDb = testEnv
+    .authenticatedContext('alice', { email: 'alice@example.com', email_verified: true })
+    .firestore();
+  await assertSucceeds(setDoc(doc(aliceDb, 'users', 'alice'), validAccountPayload('alice')));
+
+  await assertSucceeds(
+    setDoc(doc(aliceDb, 'users', 'alice', 'profile', 'main'), {
+      ...validProfilePayload('alice'),
+      timezone: 'America/Recife',
+      trackedHabits: ['nutrition', 'hydration', 'activity', 'sleep'],
+      foodPreferences: ['comida caseira', 'café sem açúcar'],
+      preferredWorkoutTime: '07:30',
+      weightUnit: 'kg',
+      volumeUnit: 'ml',
+      targetWeightKg: 65,
+      dailyCaloriesGoalKcal: 1900,
+      dailyProteinGoalG: 120,
+      weeklyWorkoutGoalDays: 4,
+    })
+  );
+
+  await assertSucceeds(
+    setDoc(doc(aliceDb, 'users', 'alice', 'preferences', 'main'), {
+      ...validPreferencesPayload('alice'),
+      acidaIntensity: 'moderada',
+      notificationsEnabled: true,
+      quietHoursStart: '22:00',
+      quietHoursEnd: '08:00',
+      proactiveDailyLimit: 2,
+      habitReminders: {
+        nutrition: true,
+        hydration: true,
+        activity: true,
+        sleep: true,
+        mood: false,
+        bodyMetrics: false,
+      },
+      notificationsPausedUntil: '2026-12-10T23:59',
+    })
+  );
+
+  await assertSucceeds(
+    updateDoc(doc(aliceDb, 'users', 'alice', 'preferences', 'main'), {
+      notificationsPausedUntil: deleteField(),
+      acidaIntensity: 'forte',
+      updatedAt: serverTimestamp(),
+    })
+  );
+
+  await assertFails(
+    updateDoc(doc(aliceDb, 'users', 'alice', 'preferences', 'main'), {
+      proactiveDailyLimit: 99,
+      updatedAt: serverTimestamp(),
+    })
+  );
+
+  await assertFails(
+    updateDoc(doc(aliceDb, 'users', 'alice', 'preferences', 'main'), {
+      acidaIntensity: 'extrema',
+      updatedAt: serverTimestamp(),
+    })
+  );
+
+  await assertFails(
+    updateDoc(doc(aliceDb, 'users', 'alice', 'preferences', 'main'), {
+      habitReminders: { nutrition: 'sim' },
+      updatedAt: serverTimestamp(),
+    })
+  );
+});
+
+test('15. Etapa 2.1 conversations e messages: CRUD próprio, imutabilidade de conteúdo/role e isolamento cruzado', async () => {
+  const aliceDb = testEnv
+    .authenticatedContext('alice', { email: 'alice@example.com', email_verified: true })
+    .firestore();
+  const bobDb = testEnv
+    .authenticatedContext('bob', { email: 'bob@example.com', email_verified: true })
+    .firestore();
+
+  await assertSucceeds(setDoc(doc(aliceDb, 'users', 'alice'), validAccountPayload('alice')));
+
+  const convRef = doc(aliceDb, 'users', 'alice', 'conversations', 'active');
+  await assertSucceeds(
+    setDoc(convRef, {
+      ownerUid: 'alice',
+      title: 'Conversa com MONA',
+      status: 'active',
+      messageCount: 0,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    })
+  );
+
+  const msgRef = doc(aliceDb, 'users', 'alice', 'conversations', 'active', 'messages', 'm1');
+  await assertSucceeds(
+    setDoc(msgRef, {
+      ownerUid: 'alice',
+      conversationId: 'active',
+      role: 'user',
+      content: 'Bebi 400 ml de água agora.',
+      status: 'backend_pending',
+      personality: 'acida',
+      dateKey: '2026-12-04',
+      timeHHMM: '14:05',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    })
+  );
+
+  await assertSucceeds(getDoc(msgRef));
+  await assertSucceeds(
+    getDocs(
+      query(
+        collection(aliceDb, 'users', 'alice', 'conversations', 'active', 'messages'),
+        where('ownerUid', '==', 'alice')
+      )
+    )
+  );
+  await assertSucceeds(
+    updateDoc(msgRef, {
+      status: 'sent',
+      updatedAt: serverTimestamp(),
+    })
+  );
+
+  // Mensagem não pode ter conteúdo ou role adulterados após criada
+  await assertFails(
+    updateDoc(msgRef, {
+      content: 'Alterado',
+      updatedAt: serverTimestamp(),
+    })
+  );
+  await assertFails(
+    updateDoc(msgRef, {
+      role: 'assistant',
+      updatedAt: serverTimestamp(),
+    })
+  );
+
+  // Listagem sem filtro ownerUid falha
+  await assertFails(
+    getDocs(collection(aliceDb, 'users', 'alice', 'conversations', 'active', 'messages'))
+  );
+
+  // Acesso cruzado por Bob falha
+  await assertFails(getDoc(doc(bobDb, 'users', 'alice', 'conversations', 'active')));
+  await assertFails(
+    getDoc(doc(bobDb, 'users', 'alice', 'conversations', 'active', 'messages', 'm1'))
+  );
+  await assertFails(
+    setDoc(doc(bobDb, 'users', 'alice', 'conversations', 'active', 'messages', 'm2'), {
+      ownerUid: 'alice',
+      conversationId: 'active',
+      role: 'user',
+      content: 'Invasão',
+      status: 'saved',
+      dateKey: '2026-12-04',
+      timeHHMM: '14:10',
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    })
+  );
+  await assertFails(
+    deleteDoc(doc(bobDb, 'users', 'alice', 'conversations', 'active', 'messages', 'm1'))
+  );
+});
+
+test('16. Etapa 2.1 events: criação, listagem e exclusão pelo dono; append-only (update bloqueado) e isolamento cruzado', async () => {
+  const aliceDb = testEnv
+    .authenticatedContext('alice', { email: 'alice@example.com', email_verified: true })
+    .firestore();
+  const bobDb = testEnv
+    .authenticatedContext('bob', { email: 'bob@example.com', email_verified: true })
+    .firestore();
+
+  await assertSucceeds(setDoc(doc(aliceDb, 'users', 'alice'), validAccountPayload('alice')));
+
+  const eventRef = doc(aliceDb, 'users', 'alice', 'events', 'ev1');
+  await assertSucceeds(
+    setDoc(eventRef, {
+      ownerUid: 'alice',
+      type: 'chat_message_sent',
+      source: 'chat',
+      dateKey: '2026-12-04',
+      conversationId: 'active',
+      messageId: 'm1',
+      summary: 'Mensagem registrada',
+      createdAt: serverTimestamp(),
+    })
+  );
+
+  await assertSucceeds(getDoc(eventRef));
+  await assertSucceeds(
+    getDocs(query(collection(aliceDb, 'users', 'alice', 'events'), where('ownerUid', '==', 'alice')))
+  );
+
+  // Eventos são append-only (update bloqueado)
+  await assertFails(updateDoc(eventRef, { summary: 'Alterado' }));
+
+  // Tipo inválido e acesso cruzado são bloqueados
+  await assertFails(
+    setDoc(doc(aliceDb, 'users', 'alice', 'events', 'ev_bad'), {
+      ownerUid: 'alice',
+      type: 'tipo_invalido',
+      source: 'chat',
+      dateKey: '2026-12-04',
+      createdAt: serverTimestamp(),
+    })
+  );
+  await assertFails(getDoc(doc(bobDb, 'users', 'alice', 'events', 'ev1')));
+  await assertFails(deleteDoc(doc(bobDb, 'users', 'alice', 'events', 'ev1')));
+  await assertSucceeds(deleteDoc(eventRef));
+});
+
+test('17. Arco-íris e proatividade: valida habitColors hex, metas diárias e novos eventos', async () => {
+  const aliceDb = testEnv
+    .authenticatedContext('alice', { email: 'alice@example.com', email_verified: true })
+    .firestore();
+  await assertSucceeds(setDoc(doc(aliceDb, 'users', 'alice'), validAccountPayload('alice')));
+
+  await assertSucceeds(
+    setDoc(doc(aliceDb, 'users', 'alice', 'profile', 'main'), {
+      ...validProfilePayload('alice'),
+      dailyMealsGoalCount: 4,
+      dailySleepGoalHours: 7.5,
+    })
+  );
+
+  await assertSucceeds(
+    setDoc(doc(aliceDb, 'users', 'alice', 'preferences', 'main'), {
+      ...validPreferencesPayload('alice'),
+      habitColors: {
+        nutrition: '#E11D48',
+        hydration: '#3B82F6',
+        activity: '#10B981',
+        sleep: '#7C3AED',
+        mood: '#F59E0B',
+        bodyMetrics: '#0EA5E9',
+      },
+    })
+  );
+
+  // Cor inválida deve ser rejeitada
+  await assertFails(
+    updateDoc(doc(aliceDb, 'users', 'alice', 'preferences', 'main'), {
+      habitColors: {
+        nutrition: 'vermelho',
+        hydration: '#3B82F6',
+        activity: '#10B981',
+        sleep: '#7C3AED',
+        mood: '#F59E0B',
+        bodyMetrics: '#0EA5E9',
+      },
+      updatedAt: serverTimestamp(),
+    })
+  );
+
+  // Novos eventos proativos permitidos
+  await assertSucceeds(
+    setDoc(doc(aliceDb, 'users', 'alice', 'events', 'ev_click'), {
+      ownerUid: 'alice',
+      type: 'proactive_prompt_clicked',
+      source: 'system',
+      dateKey: '2026-12-04',
+      summary: 'Ação clicada',
+      createdAt: serverTimestamp(),
+    })
+  );
+});
+
 export { DATABASE_ID };

@@ -1,18 +1,26 @@
 import type { User } from 'firebase/auth';
 import {
+  deleteField,
   doc,
   getDoc,
   serverTimestamp,
+  Timestamp,
   updateDoc,
   writeBatch,
 } from 'firebase/firestore';
-import type {
-  HealthProfile,
-  UserAccount,
-  UserDataBundle,
-  UserPreferences,
-  UserProfile,
+import {
+  DEFAULT_HABIT_COLORS,
+  DEFAULT_HABIT_REMINDERS,
+  DEFAULT_TIMEZONE,
+  DEFAULT_TRACKED_HABITS,
+  type CloudSyncStatus,
+  type HealthProfile,
+  type UserAccount,
+  type UserDataBundle,
+  type UserPreferences,
+  type UserProfile,
 } from '../types/mona';
+import { USER_DATA_PREFIX } from '../utils/localCacheGuard';
 import {
   healthProfileFormSchema,
   LIMITS,
@@ -24,14 +32,200 @@ import {
   type PreferencesFormInput,
   type ProfileFormInput,
 } from '../utils/validation';
-import { getDb, handleFirestoreError, OperationType } from './firebase';
+import {
+  getDb,
+  handleFirestoreError,
+  isFirestorePermissionError,
+  OperationType,
+} from './firebase';
+import { mapLevelToAcidaIntensity } from './mona-personality';
 
 export const PRIVACY_POLICY_VERSION = '1.0-mona-fase1';
+
+export interface SaveSyncResult {
+  syncStatus: CloudSyncStatus;
+}
+
+function localProfileKey(uid: string): string {
+  return `${USER_DATA_PREFIX}${uid}:profile:main`;
+}
+
+function localPreferencesKey(uid: string): string {
+  return `${USER_DATA_PREFIX}${uid}:preferences:main`;
+}
+
+interface LocalCachedPatch<T> {
+  pendingSync: boolean;
+  updatedAtIso: string;
+  data: T;
+}
+
+function readLocalPatch<T>(key: string): LocalCachedPatch<T> | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return null;
+    return JSON.parse(raw) as LocalCachedPatch<T>;
+  } catch {
+    return null;
+  }
+}
+
+function writeLocalPatch<T>(key: string, data: T, pendingSync: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const payload: LocalCachedPatch<T> = {
+      pendingSync,
+      updatedAtIso: new Date().toISOString(),
+      data,
+    };
+    window.localStorage.setItem(key, JSON.stringify(payload));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function clearLocalPatch(key: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(key);
+  } catch {
+    // Ignore
+  }
+}
 
 function buildDefaultNickname(user: User): string {
   const source = user.displayName || user.email?.split('@')[0] || 'Pessoa';
   const firstWord = source.trim().split(/\s+/)[0] || 'Pessoa';
   return sanitizeText(firstWord, LIMITS.NICKNAME_MAX);
+}
+
+export function normalizeUserProfile(raw: Partial<UserProfile>, uid: string): UserProfile {
+  return {
+    ownerUid: raw.ownerUid || uid,
+    nickname: raw.nickname || 'Pessoa',
+    age: raw.age,
+    heightCm: raw.heightCm,
+    currentWeightKg: raw.currentWeightKg,
+    targetWeightKg: raw.targetWeightKg,
+    biologicalSex: raw.biologicalSex || 'not_informed',
+    timezone: raw.timezone || DEFAULT_TIMEZONE,
+    goals: Array.isArray(raw.goals) ? raw.goals : ['acompanhamento_geral'],
+    trackedHabits: Array.isArray(raw.trackedHabits) ? raw.trackedHabits : DEFAULT_TRACKED_HABITS,
+    workRoutine: raw.workRoutine || 'not_informed',
+    wakeTimeHabitual: raw.wakeTimeHabitual,
+    sleepTimeHabitual: raw.sleepTimeHabitual,
+    preferredWorkoutTime: raw.preferredWorkoutTime,
+    weightUnit: raw.weightUnit || 'kg',
+    volumeUnit: raw.volumeUnit || 'ml',
+    dailyWaterGoalMl: raw.dailyWaterGoalMl ?? 2000,
+    dailyCaloriesGoalKcal: raw.dailyCaloriesGoalKcal,
+    dailyProteinGoalG: raw.dailyProteinGoalG,
+    dailyMealsGoalCount: raw.dailyMealsGoalCount,
+    dailySleepGoalHours: raw.dailySleepGoalHours,
+    weeklyWorkoutGoalDays: raw.weeklyWorkoutGoalDays,
+    dietaryRestrictions: Array.isArray(raw.dietaryRestrictions) ? raw.dietaryRestrictions : [],
+    foodPreferences: Array.isArray(raw.foodPreferences) ? raw.foodPreferences : [],
+    allergies: Array.isArray(raw.allergies) ? raw.allergies : [],
+    createdAt: raw.createdAt || Timestamp.now(),
+    updatedAt: raw.updatedAt || Timestamp.now(),
+  };
+}
+
+export function normalizeUserPreferences(raw: Partial<UserPreferences>, uid: string): UserPreferences {
+  const level = raw.provocationIntensity ?? 2;
+  return {
+    ownerUid: raw.ownerUid || uid,
+    personality: raw.personality || 'amiga',
+    provocationIntensity: level,
+    acidaIntensity: raw.acidaIntensity || mapLevelToAcidaIntensity(level),
+    motivationalFrequency: raw.motivationalFrequency || 'medium',
+    allowProfanity: raw.allowProfanity ?? false,
+    useEmojis: raw.useEmojis ?? false,
+    responseLength: raw.responseLength || 'medium',
+    encouragementStyle: raw.encouragementStyle || 'support',
+    avoidedTopics: Array.isArray(raw.avoidedTopics) ? raw.avoidedTopics : [],
+    themeMode: raw.themeMode || 'system',
+    proactiveOnOpen: raw.proactiveOnOpen ?? true,
+    notificationsEnabled: raw.notificationsEnabled ?? true,
+    quietHoursStart: raw.quietHoursStart || '22:00',
+    quietHoursEnd: raw.quietHoursEnd || '08:00',
+    proactiveDailyLimit: raw.proactiveDailyLimit ?? 2,
+    habitReminders: {
+      ...DEFAULT_HABIT_REMINDERS,
+      ...(raw.habitReminders || {}),
+    },
+    habitColors: {
+      ...DEFAULT_HABIT_COLORS,
+      ...(raw.habitColors || {}),
+    },
+    notificationsPausedUntil: raw.notificationsPausedUntil,
+    createdAt: raw.createdAt || Timestamp.now(),
+    updatedAt: raw.updatedAt || Timestamp.now(),
+  };
+}
+
+function buildProfileFirestorePayload(parsed: ProfileFormInput): Record<string, unknown> {
+  return {
+    nickname: parsed.nickname,
+    biologicalSex: parsed.biologicalSex,
+    timezone: parsed.timezone,
+    goals: parsed.goals,
+    trackedHabits: parsed.trackedHabits,
+    workRoutine: parsed.workRoutine,
+    weightUnit: parsed.weightUnit,
+    volumeUnit: parsed.volumeUnit,
+    dailyWaterGoalMl: parsed.dailyWaterGoalMl,
+    dietaryRestrictions: parsed.dietaryRestrictions,
+    foodPreferences: parsed.foodPreferences,
+    allergies: parsed.allergies,
+    age: parsed.age !== undefined ? parsed.age : deleteField(),
+    heightCm: parsed.heightCm !== undefined ? parsed.heightCm : deleteField(),
+    currentWeightKg: parsed.currentWeightKg !== undefined ? parsed.currentWeightKg : deleteField(),
+    targetWeightKg: parsed.targetWeightKg !== undefined ? parsed.targetWeightKg : deleteField(),
+    wakeTimeHabitual: parsed.wakeTimeHabitual ? parsed.wakeTimeHabitual : deleteField(),
+    sleepTimeHabitual: parsed.sleepTimeHabitual ? parsed.sleepTimeHabitual : deleteField(),
+    preferredWorkoutTime: parsed.preferredWorkoutTime
+      ? parsed.preferredWorkoutTime
+      : deleteField(),
+    dailyCaloriesGoalKcal:
+      parsed.dailyCaloriesGoalKcal !== undefined ? parsed.dailyCaloriesGoalKcal : deleteField(),
+    dailyProteinGoalG:
+      parsed.dailyProteinGoalG !== undefined ? parsed.dailyProteinGoalG : deleteField(),
+    dailyMealsGoalCount:
+      parsed.dailyMealsGoalCount !== undefined ? parsed.dailyMealsGoalCount : deleteField(),
+    dailySleepGoalHours:
+      parsed.dailySleepGoalHours !== undefined ? parsed.dailySleepGoalHours : deleteField(),
+    weeklyWorkoutGoalDays:
+      parsed.weeklyWorkoutGoalDays !== undefined ? parsed.weeklyWorkoutGoalDays : deleteField(),
+    updatedAt: serverTimestamp(),
+  };
+}
+
+function buildPreferencesFirestorePayload(parsed: PreferencesFormInput): Record<string, unknown> {
+  return {
+    personality: parsed.personality,
+    provocationIntensity: parsed.provocationIntensity,
+    acidaIntensity: parsed.acidaIntensity,
+    motivationalFrequency: parsed.motivationalFrequency,
+    allowProfanity: parsed.allowProfanity,
+    useEmojis: parsed.useEmojis,
+    responseLength: parsed.responseLength,
+    encouragementStyle: parsed.encouragementStyle,
+    avoidedTopics: parsed.avoidedTopics,
+    themeMode: parsed.themeMode,
+    proactiveOnOpen: parsed.proactiveOnOpen,
+    notificationsEnabled: parsed.notificationsEnabled,
+    quietHoursStart: parsed.quietHoursStart,
+    quietHoursEnd: parsed.quietHoursEnd,
+    proactiveDailyLimit: parsed.proactiveDailyLimit,
+    habitReminders: parsed.habitReminders,
+    ...(parsed.habitColors ? { habitColors: parsed.habitColors } : {}),
+    notificationsPausedUntil: parsed.notificationsPausedUntil
+      ? parsed.notificationsPausedUntil
+      : deleteField(),
+    updatedAt: serverTimestamp(),
+  };
 }
 
 export async function ensureUserAccountBootstrap(user: User): Promise<UserDataBundle> {
@@ -57,73 +251,106 @@ export async function ensureUserAccountBootstrap(user: User): Promise<UserDataBu
       !prefsSnap.exists();
 
     if (needsCreate) {
-      const batch = writeBatch(db);
+      const writeBootstrap = async (includeExtendedFields: boolean) => {
+        const batch = writeBatch(db);
 
-      if (!accountSnap.exists()) {
-        batch.set(accountRef, {
-          uid,
-          email: sanitizeText(user.email || '', 254),
-          displayName: sanitizeText(user.displayName || buildDefaultNickname(user), LIMITS.DISPLAY_NAME_MAX),
-          onboardingStage: 'not_started',
-          privacyAccepted: false,
-          privacyVersion: PRIVACY_POLICY_VERSION,
-          healthDataConsentAccepted: false,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
+        if (!accountSnap.exists()) {
+          batch.set(accountRef, {
+            uid,
+            email: sanitizeText(user.email || '', 254),
+            displayName: sanitizeText(
+              user.displayName || buildDefaultNickname(user),
+              LIMITS.DISPLAY_NAME_MAX
+            ),
+            onboardingStage: 'not_started',
+            privacyAccepted: false,
+            privacyVersion: PRIVACY_POLICY_VERSION,
+            healthDataConsentAccepted: false,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+
+        if (!profileSnap.exists()) {
+          batch.set(profileRef, {
+            ownerUid: uid,
+            nickname: buildDefaultNickname(user),
+            biologicalSex: 'not_informed',
+            goals: ['acompanhamento_geral'],
+            workRoutine: 'not_informed',
+            dailyWaterGoalMl: 2000,
+            dietaryRestrictions: [],
+            allergies: [],
+            ...(includeExtendedFields
+              ? {
+                  timezone: DEFAULT_TIMEZONE,
+                  trackedHabits: DEFAULT_TRACKED_HABITS,
+                  weightUnit: 'kg',
+                  volumeUnit: 'ml',
+                  foodPreferences: [],
+                }
+              : {}),
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+
+        if (!healthSnap.exists()) {
+          batch.set(healthRef, {
+            ownerUid: uid,
+            conditions: [],
+            medications: [],
+            injuries: [],
+            physicalLimitations: [],
+            medicalFollowUp: false,
+            notes: '',
+            allowAiContext: false,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+
+        if (!prefsSnap.exists()) {
+          batch.set(prefsRef, {
+            ownerUid: uid,
+            personality: 'amiga',
+            provocationIntensity: 2,
+            motivationalFrequency: 'medium',
+            allowProfanity: false,
+            useEmojis: false,
+            responseLength: 'medium',
+            encouragementStyle: 'support',
+            avoidedTopics: [],
+            themeMode: 'system',
+            proactiveOnOpen: true,
+            quietHoursStart: '22:00',
+            quietHoursEnd: '08:00',
+            ...(includeExtendedFields
+              ? {
+                  acidaIntensity: 'moderada',
+                  notificationsEnabled: true,
+                  proactiveDailyLimit: 2,
+                  habitReminders: DEFAULT_HABIT_REMINDERS,
+                  habitColors: DEFAULT_HABIT_COLORS,
+                }
+              : {}),
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        }
+
+        await batch.commit();
+      };
+
+      try {
+        await writeBootstrap(true);
+      } catch (bootstrapError) {
+        if (!isFirestorePermissionError(bootstrapError)) {
+          throw bootstrapError;
+        }
+        // Fallback compatível quando as regras remotas ainda não incluem os campos novos da Etapa 2.
+        await writeBootstrap(false);
       }
-
-      if (!profileSnap.exists()) {
-        batch.set(profileRef, {
-          ownerUid: uid,
-          nickname: buildDefaultNickname(user),
-          biologicalSex: 'not_informed',
-          goals: ['acompanhamento_geral'],
-          workRoutine: 'not_informed',
-          dailyWaterGoalMl: 2000,
-          dietaryRestrictions: [],
-          allergies: [],
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      }
-
-      if (!healthSnap.exists()) {
-        batch.set(healthRef, {
-          ownerUid: uid,
-          conditions: [],
-          medications: [],
-          injuries: [],
-          physicalLimitations: [],
-          medicalFollowUp: false,
-          notes: '',
-          allowAiContext: false,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      }
-
-      if (!prefsSnap.exists()) {
-        batch.set(prefsRef, {
-          ownerUid: uid,
-          personality: 'amiga',
-          provocationIntensity: 1,
-          motivationalFrequency: 'medium',
-          allowProfanity: false,
-          useEmojis: false,
-          responseLength: 'medium',
-          encouragementStyle: 'support',
-          avoidedTopics: [],
-          themeMode: 'system',
-          proactiveOnOpen: true,
-          quietHoursStart: '22:00',
-          quietHoursEnd: '07:00',
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      }
-
-      await batch.commit();
     }
 
     const [freshAccount, freshProfile, freshHealth, freshPrefs] = await Promise.all([
@@ -133,11 +360,74 @@ export async function ensureUserAccountBootstrap(user: User): Promise<UserDataBu
       getDoc(prefsRef),
     ]);
 
+    let normalizedProfile = normalizeUserProfile(
+      (freshProfile.data() || {}) as Partial<UserProfile>,
+      uid
+    );
+    let normalizedPrefs = normalizeUserPreferences(
+      (freshPrefs.data() || {}) as Partial<UserPreferences>,
+      uid
+    );
+
+    const localProfile = readLocalPatch<ProfileFormInput>(localProfileKey(uid));
+    if (localProfile) {
+      if (localProfile.pendingSync) {
+        try {
+          await updateDoc(profileRef, buildProfileFirestorePayload(localProfile.data));
+          clearLocalPatch(localProfileKey(uid));
+          const synced = await getDoc(profileRef);
+          normalizedProfile = normalizeUserProfile(
+            (synced.data() || {}) as Partial<UserProfile>,
+            uid
+          );
+        } catch (syncErr) {
+          if (isFirestorePermissionError(syncErr)) {
+            normalizedProfile = normalizeUserProfile(
+              { ...normalizedProfile, ...localProfile.data },
+              uid
+            );
+          }
+        }
+      } else {
+        normalizedProfile = normalizeUserProfile(
+          { ...normalizedProfile, ...localProfile.data },
+          uid
+        );
+      }
+    }
+
+    const localPrefs = readLocalPatch<PreferencesFormInput>(localPreferencesKey(uid));
+    if (localPrefs) {
+      if (localPrefs.pendingSync) {
+        try {
+          await updateDoc(prefsRef, buildPreferencesFirestorePayload(localPrefs.data));
+          clearLocalPatch(localPreferencesKey(uid));
+          const synced = await getDoc(prefsRef);
+          normalizedPrefs = normalizeUserPreferences(
+            (synced.data() || {}) as Partial<UserPreferences>,
+            uid
+          );
+        } catch (syncErr) {
+          if (isFirestorePermissionError(syncErr)) {
+            normalizedPrefs = normalizeUserPreferences(
+              { ...normalizedPrefs, ...localPrefs.data },
+              uid
+            );
+          }
+        }
+      } else {
+        normalizedPrefs = normalizeUserPreferences(
+          { ...normalizedPrefs, ...localPrefs.data },
+          uid
+        );
+      }
+    }
+
     return {
       account: freshAccount.data() as UserAccount,
-      profile: freshProfile.data() as UserProfile,
+      profile: normalizedProfile,
       healthProfile: freshHealth.data() as HealthProfile,
-      preferences: freshPrefs.data() as UserPreferences,
+      preferences: normalizedPrefs,
     };
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `users/${uid}`);
@@ -167,12 +457,17 @@ export async function acceptConsents(
   }
 }
 
-export async function saveUserProfile(uid: string, rawInput: ProfileFormInput): Promise<void> {
+export async function saveUserProfile(
+  uid: string,
+  rawInput: ProfileFormInput
+): Promise<SaveSyncResult> {
   const parsed = profileFormSchema.parse({
     ...rawInput,
     nickname: sanitizeText(rawInput.nickname, LIMITS.NICKNAME_MAX),
+    timezone: sanitizeText(rawInput.timezone, LIMITS.TIMEZONE_MAX),
     goals: sanitizeStringList(rawInput.goals, LIMITS.GOALS_MAX),
     dietaryRestrictions: sanitizeStringList(rawInput.dietaryRestrictions, LIMITS.RESTRICTIONS_MAX),
+    foodPreferences: sanitizeStringList(rawInput.foodPreferences, LIMITS.RESTRICTIONS_MAX),
     allergies: sanitizeStringList(rawInput.allergies, LIMITS.RESTRICTIONS_MAX),
   });
 
@@ -181,25 +476,14 @@ export async function saveUserProfile(uid: string, rawInput: ProfileFormInput): 
   const profileRef = doc(db, 'users', uid, 'profile', 'main');
 
   try {
-    const payload: Record<string, unknown> = {
-      nickname: parsed.nickname,
-      biologicalSex: parsed.biologicalSex,
-      goals: parsed.goals,
-      workRoutine: parsed.workRoutine,
-      dailyWaterGoalMl: parsed.dailyWaterGoalMl,
-      dietaryRestrictions: parsed.dietaryRestrictions,
-      allergies: parsed.allergies,
-      updatedAt: serverTimestamp(),
-    };
-
-    if (parsed.age !== undefined) payload.age = parsed.age;
-    if (parsed.heightCm !== undefined) payload.heightCm = parsed.heightCm;
-    if (parsed.currentWeightKg !== undefined) payload.currentWeightKg = parsed.currentWeightKg;
-    if (parsed.wakeTimeHabitual) payload.wakeTimeHabitual = parsed.wakeTimeHabitual;
-    if (parsed.sleepTimeHabitual) payload.sleepTimeHabitual = parsed.sleepTimeHabitual;
-
-    await updateDoc(profileRef, payload);
+    await updateDoc(profileRef, buildProfileFirestorePayload(parsed));
+    clearLocalPatch(localProfileKey(uid));
+    return { syncStatus: 'cloud' };
   } catch (error) {
+    if (isFirestorePermissionError(error)) {
+      writeLocalPatch(localProfileKey(uid), parsed, true);
+      return { syncStatus: 'local_pending_rules' };
+    }
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
@@ -234,7 +518,7 @@ export async function saveHealthProfile(
 export async function saveUserPreferences(
   uid: string,
   rawInput: PreferencesFormInput
-): Promise<void> {
+): Promise<SaveSyncResult> {
   const parsed = preferencesFormSchema.parse({
     ...rawInput,
     avoidedTopics: sanitizeStringList(rawInput.avoidedTopics, LIMITS.AVOIDED_TOPICS_MAX),
@@ -245,11 +529,20 @@ export async function saveUserPreferences(
   const prefsRef = doc(db, 'users', uid, 'preferences', 'main');
 
   try {
-    await updateDoc(prefsRef, {
-      ...parsed,
-      updatedAt: serverTimestamp(),
-    });
+    await updateDoc(prefsRef, buildPreferencesFirestorePayload(parsed));
+    clearLocalPatch(localPreferencesKey(uid));
+    return { syncStatus: 'cloud' };
   } catch (error) {
+    if (isFirestorePermissionError(error)) {
+      writeLocalPatch(localPreferencesKey(uid), parsed, true);
+      return { syncStatus: 'local_pending_rules' };
+    }
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
+}
+
+export function hasPendingLocalUserSync(uid: string): boolean {
+  const prof = readLocalPatch<ProfileFormInput>(localProfileKey(uid));
+  const prefs = readLocalPatch<PreferencesFormInput>(localPreferencesKey(uid));
+  return Boolean(prof?.pendingSync || prefs?.pendingSync);
 }

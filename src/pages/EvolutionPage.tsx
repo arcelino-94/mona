@@ -5,25 +5,31 @@ import {
   WeightMeasuresChart,
 } from '../components/charts/MonaDashboardCharts';
 import type { MonaTab, UserDataBundle } from '../types/mona';
+import type { DailyRecordsSnapshot } from '../utils/habitProgress';
 import { calculateBmi, calculateSleepWindowHours } from '../utils/healthMetrics';
 
 interface EvolutionPageProps {
   bundle: UserDataBundle;
+  snapshot: DailyRecordsSnapshot;
   onNavigate: (tab: MonaTab) => void;
 }
 
-export const EvolutionPage: React.FC<EvolutionPageProps> = ({ bundle, onNavigate }) => {
-  const { profile } = bundle;
-  const bmi = calculateBmi(profile.currentWeightKg, profile.heightCm);
-  const sleepHours = calculateSleepWindowHours(
-    profile.wakeTimeHabitual,
-    profile.sleepTimeHabitual
-  );
+export const EvolutionPage: React.FC<EvolutionPageProps> = ({
+  bundle,
+  snapshot,
+  onNavigate,
+}) => {
+  const { profile, preferences } = bundle;
+  const effectiveWeight = snapshot.latestWeightKg ?? profile.currentWeightKg;
+  const bmi = calculateBmi(effectiveWeight, profile.heightCm);
+  const sleepHours =
+    profile.dailySleepGoalHours ??
+    calculateSleepWindowHours(profile.wakeTimeHabitual, profile.sleepTimeHabitual);
 
   const metrics = [
     {
       label: 'Peso atual',
-      value: profile.currentWeightKg !== undefined ? `${profile.currentWeightKg} kg` : '—',
+      value: effectiveWeight !== undefined ? `${effectiveWeight} kg` : '—',
     },
     {
       label: 'Altura',
@@ -34,7 +40,7 @@ export const EvolutionPage: React.FC<EvolutionPageProps> = ({ bundle, onNavigate
       value: bmi !== null ? String(bmi) : '—',
     },
     {
-      label: 'Janela de sono',
+      label: 'Meta de sono',
       value: sleepHours !== null ? `${sleepHours}h` : '—',
     },
   ];
@@ -61,7 +67,6 @@ export const EvolutionPage: React.FC<EvolutionPageProps> = ({ bundle, onNavigate
         </button>
       </section>
 
-      {/* Real Computed Baseline Strip */}
       <section aria-label="Medidas atuais" className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {metrics.map((item) => (
           <div
@@ -76,10 +81,19 @@ export const EvolutionPage: React.FC<EvolutionPageProps> = ({ bundle, onNavigate
         ))}
       </section>
 
-      {/* Real SVG Charts */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <WeightMeasuresChart profile={profile} onNavigate={onNavigate} />
-        <ActivityWeeklyChart profile={profile} onNavigate={onNavigate} />
+        <WeightMeasuresChart
+          profile={profile}
+          snapshot={snapshot}
+          habitColors={preferences.habitColors}
+          onNavigate={onNavigate}
+        />
+        <ActivityWeeklyChart
+          profile={profile}
+          snapshot={snapshot}
+          habitColors={preferences.habitColors}
+          onNavigate={onNavigate}
+        />
       </section>
     </div>
   );

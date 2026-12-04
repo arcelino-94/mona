@@ -5,12 +5,11 @@ import {
   doc,
   getDocs,
   limit,
-  orderBy,
   query,
   serverTimestamp,
+  Timestamp,
   updateDoc,
   where,
-  type QueryConstraint,
 } from 'firebase/firestore';
 import type {
   ActivityLog,
@@ -21,6 +20,7 @@ import type {
   RecordCollectionName,
   SleepLog,
 } from '../types/mona';
+import { USER_DATA_PREFIX } from '../utils/localCacheGuard';
 import {
   activityLogInputSchema,
   bodyMetricFieldsSchema,
@@ -42,7 +42,12 @@ import {
   type NutritionLogInput,
   type SleepLogInput,
 } from '../utils/validation';
-import { getDb, handleFirestoreError, OperationType } from './firebase';
+import {
+  getDb,
+  handleFirestoreError,
+  isFirestorePermissionError,
+  OperationType,
+} from './firebase';
 
 const DEFAULT_QUERY_LIMIT = 60;
 const MAX_QUERY_LIMIT = 150;
@@ -50,6 +55,67 @@ const MAX_QUERY_LIMIT = 150;
 export interface ListRecordOptions {
   dateKey?: string;
   limitCount?: number;
+}
+
+const recordListeners = new Set<(uid: string) => void>();
+
+export function subscribeRecordsChanged(listener: (uid: string) => void): () => void {
+  recordListeners.add(listener);
+  return () => {
+    recordListeners.delete(listener);
+  };
+}
+
+function notifyRecordsChanged(uid: string): void {
+  for (const listener of recordListeners) {
+    try {
+      listener(uid);
+    } catch {
+      // Ignore listener errors
+    }
+  }
+}
+
+interface StoredLocalRecord {
+  id: string;
+  ownerUid: string;
+  dateKey: string;
+  timeHHMM?: string;
+  createdAtMs: number;
+  updatedAtMs: number;
+  payload: Record<string, unknown>;
+}
+
+function localRecordsKey(uid: string, collectionName: RecordCollectionName): string {
+  return `${USER_DATA_PREFIX}${uid}:records:${collectionName}`;
+}
+
+function readLocalRecords(uid: string, collectionName: RecordCollectionName): StoredLocalRecord[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(localRecordsKey(uid, collectionName));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as StoredLocalRecord[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalRecords(
+  uid: string,
+  collectionName: RecordCollectionName,
+  items: StoredLocalRecord[]
+): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(
+      localRecordsKey(uid, collectionName),
+      JSON.stringify(items.slice(0, MAX_QUERY_LIMIT))
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
 }
 
 function assertValidUid(uid: string): void {
@@ -74,6 +140,14 @@ function stripUndefinedFields(input: Record<string, unknown>): Record<string, un
   return clean;
 }
 
+function sortRecordsDesc<T extends { dateKey?: string; timeHHMM?: string }>(items: T[]): T[] {
+  return [...items].sort((a, b) => {
+    const dateDiff = (b.dateKey || '').localeCompare(a.dateKey || '');
+    if (dateDiff !== 0) return dateDiff;
+    return (b.timeHHMM || '').localeCompare(a.timeHHMM || '');
+  });
+}
+
 async function createLogDoc(
   uid: string,
   collectionName: RecordCollectionName,
@@ -82,20 +156,41 @@ async function createLogDoc(
   assertValidUid(uid);
   const db = getDb();
   const path = `users/${uid}/${collectionName}`;
+  const clean = stripUndefinedFields(payload);
   try {
     const ref = await addDoc(collection(db, 'users', uid, collectionName), {
-      ...stripUndefinedFields(payload),
+      ...clean,
       ownerUid: uid,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
+    notifyRecordsChanged(uid);
     return ref.id;
   } catch (error) {
+    if (isFirestorePermissionError(error)) {
+      const localId = `local_rec_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const now = Date.now();
+      const existing = readLocalRecords(uid, collectionName);
+      writeLocalRecords(uid, collectionName, [
+        {
+          id: localId,
+          ownerUid: uid,
+          dateKey: String(clean.dateKey || ''),
+          timeHHMM: typeof clean.timeHHMM === 'string' ? clean.timeHHMM : undefined,
+          createdAtMs: now,
+          updatedAtMs: now,
+          payload: clean,
+        },
+        ...existing,
+      ]);
+      notifyRecordsChanged(uid);
+      return localId;
+    }
     handleFirestoreError(error, OperationType.CREATE, path);
   }
 }
 
-async function listLogDocs<T>(
+async function listLogDocs<T extends { dateKey?: string; timeHHMM?: string }>(
   uid: string,
   collectionName: RecordCollectionName,
   options: ListRecordOptions = {}
@@ -107,23 +202,42 @@ async function listLogDocs<T>(
     Math.max(1, options.limitCount ?? DEFAULT_QUERY_LIMIT),
     MAX_QUERY_LIMIT
   );
-
-  const constraints: QueryConstraint[] = [where('ownerUid', '==', uid)];
-  if (options.dateKey) {
-    const validDateKey = dateKeySchema.parse(options.dateKey);
-    constraints.push(where('dateKey', '==', validDateKey));
-  } else {
-    constraints.push(orderBy('dateKey', 'desc'));
-  }
-  constraints.push(limit(clampedLimit));
+  const validDateKey = options.dateKey ? dateKeySchema.parse(options.dateKey) : undefined;
 
   try {
-    const snap = await getDocs(query(collection(db, 'users', uid, collectionName), ...constraints));
-    return snap.docs.map((item) => ({
+    // Consulta apenas por ownerUid para funcionar com índice automático de campo único,
+    // evitando falha caso os índices compostos ainda não tenham sido implantados.
+    const snap = await getDocs(
+      query(
+        collection(db, 'users', uid, collectionName),
+        where('ownerUid', '==', uid),
+        limit(MAX_QUERY_LIMIT)
+      )
+    );
+    const items = snap.docs.map((item) => ({
       id: item.id,
       ...(item.data() as Record<string, unknown>),
-    })) as T[];
+    })) as unknown as T[];
+
+    const filtered = validDateKey ? items.filter((item) => item.dateKey === validDateKey) : items;
+    return sortRecordsDesc(filtered).slice(0, clampedLimit);
   } catch (error) {
+    if (isFirestorePermissionError(error)) {
+      const localItems = readLocalRecords(uid, collectionName).map(
+        (item) =>
+          ({
+            id: item.id,
+            ownerUid: item.ownerUid,
+            ...item.payload,
+            createdAt: Timestamp.fromMillis(item.createdAtMs),
+            updatedAt: Timestamp.fromMillis(item.updatedAtMs),
+          }) as unknown as T
+      );
+      const filtered = validDateKey
+        ? localItems.filter((item) => item.dateKey === validDateKey)
+        : localItems;
+      return sortRecordsDesc(filtered).slice(0, clampedLimit);
+    }
     handleFirestoreError(error, OperationType.LIST, path);
   }
 }
@@ -138,12 +252,34 @@ async function updateLogDoc(
   assertValidEntryId(entryId);
   const db = getDb();
   const path = `users/${uid}/${collectionName}/${entryId}`;
+  const clean = stripUndefinedFields(patch);
   try {
     await updateDoc(doc(db, 'users', uid, collectionName, entryId), {
-      ...stripUndefinedFields(patch),
+      ...clean,
       updatedAt: serverTimestamp(),
     });
+    notifyRecordsChanged(uid);
   } catch (error) {
+    if (isFirestorePermissionError(error)) {
+      const existing = readLocalRecords(uid, collectionName);
+      writeLocalRecords(
+        uid,
+        collectionName,
+        existing.map((item) =>
+          item.id === entryId
+            ? {
+                ...item,
+                dateKey: typeof clean.dateKey === 'string' ? clean.dateKey : item.dateKey,
+                timeHHMM: typeof clean.timeHHMM === 'string' ? clean.timeHHMM : item.timeHHMM,
+                updatedAtMs: Date.now(),
+                payload: { ...item.payload, ...clean },
+              }
+            : item
+        )
+      );
+      notifyRecordsChanged(uid);
+      return;
+    }
     handleFirestoreError(error, OperationType.UPDATE, path);
   }
 }
@@ -159,7 +295,18 @@ async function deleteLogDoc(
   const path = `users/${uid}/${collectionName}/${entryId}`;
   try {
     await deleteDoc(doc(db, 'users', uid, collectionName, entryId));
+    notifyRecordsChanged(uid);
   } catch (error) {
+    if (isFirestorePermissionError(error)) {
+      const existing = readLocalRecords(uid, collectionName);
+      writeLocalRecords(
+        uid,
+        collectionName,
+        existing.filter((item) => item.id !== entryId)
+      );
+      notifyRecordsChanged(uid);
+      return;
+    }
     handleFirestoreError(error, OperationType.DELETE, path);
   }
 }

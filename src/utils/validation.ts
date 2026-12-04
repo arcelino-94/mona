@@ -9,12 +9,28 @@ export const LIMITS = {
   DISPLAY_NAME_MAX: 120,
   NOTES_MAX: 600,
   LIST_ITEM_MAX: 120,
+  TIMEZONE_MAX: 64,
+  CHAT_MESSAGE_MAX: 4000,
+  EVENT_SUMMARY_MAX: 240,
   GOALS_MAX: 10,
+  HABITS_MAX: 6,
   RESTRICTIONS_MAX: 20,
   HEALTH_LIST_MAX: 25,
   AVOIDED_TOPICS_MAX: 15,
   WATER_MIN_ML: 500,
   WATER_MAX_ML: 10000,
+  CALORIES_GOAL_MIN: 500,
+  CALORIES_GOAL_MAX: 10000,
+  PROTEIN_GOAL_MIN: 10,
+  PROTEIN_GOAL_MAX: 500,
+  WORKOUT_DAYS_MIN: 0,
+  WORKOUT_DAYS_MAX: 7,
+  MEALS_GOAL_MIN: 1,
+  MEALS_GOAL_MAX: 8,
+  SLEEP_GOAL_MIN_HOURS: 4,
+  SLEEP_GOAL_MAX_HOURS: 14,
+  PROACTIVE_LIMIT_MIN: 0,
+  PROACTIVE_LIMIT_MAX: 10,
   AGE_MIN: 13,
   AGE_MAX: 120,
   HEIGHT_MIN_CM: 80,
@@ -90,6 +106,48 @@ export function parseCommaList(raw: string, maxItems: number): string[] {
   return sanitizeStringList(raw.split(','), maxItems);
 }
 
+export function isValidIanaTimezone(value: string): boolean {
+  const trimmed = value.trim();
+  if (trimmed.length < 3 || trimmed.length > LIMITS.TIMEZONE_MAX) return false;
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: trimmed });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export const habitDomainSchema = z.enum([
+  'nutrition',
+  'hydration',
+  'activity',
+  'sleep',
+  'mood',
+  'bodyMetrics',
+]);
+
+export const hexColorSchema = z
+  .string()
+  .regex(/^#[0-9a-fA-F]{6}$/, 'Informe uma cor hexadecimal válida (#RRGGBB).');
+
+export const habitColorsSchema = z.object({
+  nutrition: hexColorSchema,
+  hydration: hexColorSchema,
+  activity: hexColorSchema,
+  sleep: hexColorSchema,
+  mood: hexColorSchema,
+  bodyMetrics: hexColorSchema,
+});
+
+export const habitRemindersSchema = z.object({
+  nutrition: z.boolean(),
+  hydration: z.boolean(),
+  activity: z.boolean(),
+  sleep: z.boolean(),
+  mood: z.boolean(),
+  bodyMetrics: z.boolean(),
+});
+
 export const profileFormSchema = z.object({
   nickname: z
     .string()
@@ -112,17 +170,60 @@ export const profileFormSchema = z.object({
     .min(LIMITS.WEIGHT_MIN_KG, `Peso mínimo: ${LIMITS.WEIGHT_MIN_KG} kg.`)
     .max(LIMITS.WEIGHT_MAX_KG, `Peso máximo: ${LIMITS.WEIGHT_MAX_KG} kg.`)
     .optional(),
+  targetWeightKg: z
+    .number()
+    .min(LIMITS.WEIGHT_MIN_KG, `Peso alvo mínimo: ${LIMITS.WEIGHT_MIN_KG} kg.`)
+    .max(LIMITS.WEIGHT_MAX_KG, `Peso alvo máximo: ${LIMITS.WEIGHT_MAX_KG} kg.`)
+    .optional(),
   biologicalSex: z.enum(['female', 'male', 'not_informed']),
+  timezone: z
+    .string()
+    .trim()
+    .refine(isValidIanaTimezone, 'Informe um fuso horário IANA válido (ex: America/Recife).'),
   goals: z.array(z.string().max(LIMITS.LIST_ITEM_MAX)).max(LIMITS.GOALS_MAX),
+  trackedHabits: z.array(habitDomainSchema).max(LIMITS.HABITS_MAX),
   workRoutine: z.enum(['sedentary', 'mixed', 'active', 'not_informed']),
   wakeTimeHabitual: z.string().regex(HHMM_PATTERN, 'Horário inválido (HH:MM).').optional(),
   sleepTimeHabitual: z.string().regex(HHMM_PATTERN, 'Horário inválido (HH:MM).').optional(),
+  preferredWorkoutTime: z.string().regex(HHMM_PATTERN, 'Horário inválido (HH:MM).').optional(),
+  weightUnit: z.enum(['kg', 'lb']),
+  volumeUnit: z.enum(['ml', 'l']),
   dailyWaterGoalMl: z
     .number()
     .int('Meta de água deve ser em ml inteiros.')
     .min(LIMITS.WATER_MIN_ML, `Mínimo de ${LIMITS.WATER_MIN_ML} ml.`)
     .max(LIMITS.WATER_MAX_ML, `Máximo de ${LIMITS.WATER_MAX_ML} ml.`),
+  dailyCaloriesGoalKcal: z
+    .number()
+    .int('Meta calórica deve ser um número inteiro.')
+    .min(LIMITS.CALORIES_GOAL_MIN)
+    .max(LIMITS.CALORIES_GOAL_MAX)
+    .optional(),
+  dailyProteinGoalG: z
+    .number()
+    .int('Meta de proteína deve ser um número inteiro.')
+    .min(LIMITS.PROTEIN_GOAL_MIN)
+    .max(LIMITS.PROTEIN_GOAL_MAX)
+    .optional(),
+  dailyMealsGoalCount: z
+    .number()
+    .int('Meta de refeições deve ser inteira.')
+    .min(LIMITS.MEALS_GOAL_MIN)
+    .max(LIMITS.MEALS_GOAL_MAX)
+    .optional(),
+  dailySleepGoalHours: z
+    .number()
+    .min(LIMITS.SLEEP_GOAL_MIN_HOURS)
+    .max(LIMITS.SLEEP_GOAL_MAX_HOURS)
+    .optional(),
+  weeklyWorkoutGoalDays: z
+    .number()
+    .int('Meta semanal de treinos deve ser inteira.')
+    .min(LIMITS.WORKOUT_DAYS_MIN)
+    .max(LIMITS.WORKOUT_DAYS_MAX)
+    .optional(),
   dietaryRestrictions: z.array(z.string().max(LIMITS.LIST_ITEM_MAX)).max(LIMITS.RESTRICTIONS_MAX),
+  foodPreferences: z.array(z.string().max(LIMITS.LIST_ITEM_MAX)).max(LIMITS.RESTRICTIONS_MAX),
   allergies: z.array(z.string().max(LIMITS.LIST_ITEM_MAX)).max(LIMITS.RESTRICTIONS_MAX),
 });
 
@@ -139,6 +240,7 @@ export const healthProfileFormSchema = z.object({
 export const preferencesFormSchema = z.object({
   personality: z.enum(['carinhosa', 'amiga', 'treinadora', 'acida']),
   provocationIntensity: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  acidaIntensity: z.enum(['leve', 'moderada', 'forte']),
   motivationalFrequency: z.enum(['low', 'medium', 'high']),
   allowProfanity: z.boolean(),
   useEmojis: z.boolean(),
@@ -147,8 +249,51 @@ export const preferencesFormSchema = z.object({
   avoidedTopics: z.array(z.string().max(LIMITS.LIST_ITEM_MAX)).max(LIMITS.AVOIDED_TOPICS_MAX),
   themeMode: z.enum(['light', 'dark', 'system']),
   proactiveOnOpen: z.boolean(),
+  notificationsEnabled: z.boolean(),
   quietHoursStart: z.string().regex(HHMM_PATTERN, 'Horário inválido (HH:MM).'),
   quietHoursEnd: z.string().regex(HHMM_PATTERN, 'Horário inválido (HH:MM).'),
+  proactiveDailyLimit: z
+    .number()
+    .int('Limite diário deve ser um número inteiro.')
+    .min(LIMITS.PROACTIVE_LIMIT_MIN, `Mínimo de ${LIMITS.PROACTIVE_LIMIT_MIN}.`)
+    .max(LIMITS.PROACTIVE_LIMIT_MAX, `Máximo de ${LIMITS.PROACTIVE_LIMIT_MAX}.`),
+  habitReminders: habitRemindersSchema,
+  habitColors: habitColorsSchema.optional(),
+  notificationsPausedUntil: z
+    .string()
+    .trim()
+    .min(10, 'Data/hora de pausa inválida.')
+    .max(40, 'Data/hora de pausa inválida.')
+    .optional(),
+});
+
+export const chatMessageInputSchema = z.object({
+  content: z
+    .string()
+    .trim()
+    .min(1, 'Digite uma mensagem antes de enviar.')
+    .max(LIMITS.CHAT_MESSAGE_MAX, `Máximo de ${LIMITS.CHAT_MESSAGE_MAX} caracteres.`),
+});
+
+export const monaEventInputSchema = z.object({
+  type: z.enum([
+    'chat_message_sent',
+    'chat_message_received',
+    'chat_backend_pending',
+    'chat_backend_error',
+    'profile_updated',
+    'preferences_updated',
+    'record_logged',
+    'proactive_prompt_shown',
+    'proactive_prompt_clicked',
+    'proactive_prompt_dismissed',
+    'proactive_push_configured',
+  ]),
+  source: z.enum(['chat', 'profile', 'preferences', 'diary', 'system']),
+  dateKey: z.string().regex(DATE_KEY_PATTERN, 'Data inválida (YYYY-MM-DD).'),
+  conversationId: z.string().regex(ID_PATTERN).max(128).optional(),
+  messageId: z.string().regex(ID_PATTERN).max(128).optional(),
+  summary: z.string().trim().max(LIMITS.EVENT_SUMMARY_MAX).optional(),
 });
 
 export const recordInputMethodSchema = z.enum([
@@ -312,6 +457,8 @@ export const bodyMetricLogInputSchema = bodyMetricFieldsSchema.refine(
 export type ProfileFormInput = z.infer<typeof profileFormSchema>;
 export type HealthProfileFormInput = z.infer<typeof healthProfileFormSchema>;
 export type PreferencesFormInput = z.infer<typeof preferencesFormSchema>;
+export type ChatMessageInput = z.infer<typeof chatMessageInputSchema>;
+export type MonaEventInput = z.infer<typeof monaEventInputSchema>;
 
 export type NutritionLogInput = z.infer<typeof nutritionLogInputSchema>;
 export type HydrationLogInput = z.infer<typeof hydrationLogInputSchema>;

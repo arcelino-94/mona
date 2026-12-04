@@ -122,30 +122,68 @@ export async function testFirestoreConnection(): Promise<'online' | 'offline'> {
   }
 }
 
+export class FirestoreFriendlyError extends Error {
+  readonly code: string;
+  readonly operationType: OperationType;
+
+  constructor(message: string, code: string, operationType: OperationType) {
+    super(message);
+    this.name = 'FirestoreFriendlyError';
+    this.code = code;
+    this.operationType = operationType;
+  }
+}
+
+export function extractFirestoreErrorCode(error: unknown): string {
+  if (error && typeof error === 'object' && 'code' in error && typeof error.code === 'string') {
+    return error.code;
+  }
+  const msg = error instanceof Error ? error.message : String(error ?? '');
+  if (msg.includes('permission-denied') || msg.includes('Missing or insufficient permissions')) {
+    return 'permission-denied';
+  }
+  if (msg.includes('failed-precondition') || msg.includes('requires an index')) {
+    return 'failed-precondition';
+  }
+  if (msg.includes('unavailable') || msg.includes('offline')) {
+    return 'unavailable';
+  }
+  return 'unknown';
+}
+
+export function isFirestorePermissionError(error: unknown): boolean {
+  return extractFirestoreErrorCode(error) === 'permission-denied';
+}
+
+export function isFirestoreIndexError(error: unknown): boolean {
+  return extractFirestoreErrorCode(error) === 'failed-precondition';
+}
+
+export function formatFirestoreFriendlyError(
+  error: unknown,
+  _operationType?: OperationType
+): string {
+  const code = extractFirestoreErrorCode(error);
+  if (code === 'permission-denied') {
+    return 'As novas regras de sincronização ainda precisam ser publicadas no Firebase. Seus dados continuam guardados localmente neste dispositivo até lá.';
+  }
+  if (code === 'failed-precondition') {
+    return 'Este filtro ainda precisa de um índice no Firebase; os registros serão carregados pelo modo compatível.';
+  }
+  if (code === 'unavailable') {
+    return 'Sem conexão com o servidor no momento. Suas alterações ficam protegidas localmente.';
+  }
+  return 'Não foi possível sincronizar com a nuvem agora. Tente novamente em instantes.';
+}
+
 export function handleFirestoreError(
   error: unknown,
   operationType: OperationType,
-  path: string | null
+  _path: string | null
 ): never {
-  const errInfo: FirestoreErrorInfo = {
-    error: error instanceof Error ? error.message : String(error),
-    authInfo: {
-      userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
-      emailVerified: auth.currentUser?.emailVerified,
-      isAnonymous: auth.currentUser?.isAnonymous,
-      tenantId: auth.currentUser?.tenantId,
-      providerInfo:
-        auth.currentUser?.providerData?.map((provider) => ({
-          providerId: provider.providerId,
-          email: provider.email,
-        })) || [],
-    },
-    operationType,
-    path,
-  };
-  console.error('Firestore Error: ', JSON.stringify(errInfo));
-  throw new Error(JSON.stringify(errInfo));
+  const code = extractFirestoreErrorCode(error);
+  const friendly = formatFirestoreFriendlyError(error, operationType);
+  throw new FirestoreFriendlyError(friendly, code, operationType);
 }
 
 export { firebaseConfig };

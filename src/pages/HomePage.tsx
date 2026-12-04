@@ -1,4 +1,13 @@
-import { SlidersHorizontal, Sparkles } from 'lucide-react';
+import {
+  Camera,
+  Droplets,
+  Dumbbell,
+  MoonStar,
+  SlidersHorizontal,
+  Smile,
+  Sparkles,
+  Utensils,
+} from 'lucide-react';
 import React from 'react';
 import {
   ActivityWeeklyChart,
@@ -7,21 +16,48 @@ import {
   SleepMoodChart,
   WeightMeasuresChart,
 } from '../components/charts/MonaDashboardCharts';
+import { RainbowHabitRings } from '../components/charts/RainbowHabitRings';
 import { MONA_PILLARS } from '../components/mona/MonaIdentity';
+import { ProactiveBanner } from '../components/proactive/ProactiveBanner';
+import type { BrowserNotificationPermissionState } from '../services/proactive.service';
 import {
   GOAL_OPTIONS,
   PERSONALITY_CATALOG,
   type MonaTab,
+  type ProactiveNotificationItem,
   type UserDataBundle,
 } from '../types/mona';
+import { buildRainbowHabitRings, type DailyRecordsSnapshot } from '../utils/habitProgress';
+import type { QuickActionKind } from '../utils/hashNavigation';
 import { computeProfileCompleteness } from '../utils/healthMetrics';
 
 interface HomePageProps {
   bundle: UserDataBundle;
+  snapshot: DailyRecordsSnapshot;
+  proactiveItem: ProactiveNotificationItem | null;
+  notificationPermission: BrowserNotificationPermissionState;
+  quickFeedback: string | null;
   onNavigate: (tab: MonaTab) => void;
+  onQuickAction: (action: QuickActionKind) => void;
+  onQuickWater250: () => Promise<void>;
+  onActivateProactive: (item: ProactiveNotificationItem) => void;
+  onDismissProactive: (item: ProactiveNotificationItem) => void;
+  onRequestBrowserPermission: () => Promise<void>;
 }
 
-export const HomePage: React.FC<HomePageProps> = ({ bundle, onNavigate }) => {
+export const HomePage: React.FC<HomePageProps> = ({
+  bundle,
+  snapshot,
+  proactiveItem,
+  notificationPermission,
+  quickFeedback,
+  onNavigate,
+  onQuickAction,
+  onQuickWater250,
+  onActivateProactive,
+  onDismissProactive,
+  onRequestBrowserPermission,
+}) => {
   const { profile, preferences } = bundle;
   const activePersonality =
     PERSONALITY_CATALOG.find((p) => p.id === preferences.personality) || PERSONALITY_CATALOG[1];
@@ -30,6 +66,8 @@ export const HomePage: React.FC<HomePageProps> = ({ bundle, onNavigate }) => {
   const topGoals = profile.goals
     .slice(0, 3)
     .map((g) => GOAL_OPTIONS.find((opt) => opt.id === g)?.label || g);
+
+  const rainbowRings = buildRainbowHabitRings(snapshot, profile, preferences.habitColors);
 
   return (
     <div className="space-y-6">
@@ -68,7 +106,7 @@ export const HomePage: React.FC<HomePageProps> = ({ bundle, onNavigate }) => {
             className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2.5 rounded-xl border border-[#E6DAEE] dark:border-[#3A2447] bg-[#FAF7FB] dark:bg-[#261630] text-sm font-medium hover:border-[#B892D6] transition-colors whitespace-nowrap cursor-pointer"
           >
             <Sparkles className="w-4 h-4 text-[#5B2358] dark:text-[#C9A7E8]" aria-hidden="true" />
-            <span>Estilo MONA</span>
+            <span>Conversar com MONA</span>
           </button>
 
           <button
@@ -80,6 +118,89 @@ export const HomePage: React.FC<HomePageProps> = ({ bundle, onNavigate }) => {
             <span className="font-mono tabular-nums">{completeness.percent}%</span>
           </button>
         </div>
+      </section>
+
+      {quickFeedback && (
+        <div
+          role="status"
+          className="rounded-2xl border border-[#5B2358]/30 bg-[#F3ECF8] dark:bg-[#261630] px-4 py-3 text-xs sm:text-sm font-medium text-[#5B2358] dark:text-[#E8D6F5]"
+        >
+          {quickFeedback}
+        </div>
+      )}
+
+      {/* Proactive Assistant Banner & Opt-in Prompt */}
+      <ProactiveBanner
+        item={proactiveItem}
+        permissionState={notificationPermission}
+        notificationsEnabled={preferences.notificationsEnabled}
+        onActivateItem={onActivateProactive}
+        onDismissItem={onDismissProactive}
+        onRequestBrowserPermission={onRequestBrowserPermission}
+      />
+
+      {/* Rainbow: 5 Customizable Habit Rings */}
+      <RainbowHabitRings
+        rings={rainbowRings}
+        onQuickAction={onQuickAction}
+        onNavigate={onNavigate}
+      />
+
+      {/* Quick Action Bar */}
+      <section aria-label="Ações rápidas de hoje" className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => void onQuickWater250()}
+          className="inline-flex items-center gap-2 min-h-[44px] px-3.5 py-2 rounded-xl bg-white dark:bg-[#1C1024] border border-[#E6DAEE] dark:border-[#3A2447] hover:border-[#3B82F6] text-xs font-semibold text-[#23112B] dark:text-[#F6EFF9] cursor-pointer"
+        >
+          <Droplets className="w-4 h-4 text-[#3B82F6]" aria-hidden="true" />
+          <span>+250 ml água</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onQuickAction('nutrition_text')}
+          className="inline-flex items-center gap-2 min-h-[44px] px-3.5 py-2 rounded-xl bg-white dark:bg-[#1C1024] border border-[#E6DAEE] dark:border-[#3A2447] hover:border-[#B3465F] text-xs font-semibold text-[#23112B] dark:text-[#F6EFF9] cursor-pointer"
+        >
+          <Utensils className="w-4 h-4 text-[#B3465F] dark:text-[#D96B84]" aria-hidden="true" />
+          <span>Refeição (texto)</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onQuickAction('nutrition_photo')}
+          className="inline-flex items-center gap-2 min-h-[44px] px-3.5 py-2 rounded-xl bg-white dark:bg-[#1C1024] border border-[#E6DAEE] dark:border-[#3A2447] hover:border-[#B3465F] text-xs font-semibold text-[#23112B] dark:text-[#F6EFF9] cursor-pointer"
+        >
+          <Camera className="w-4 h-4 text-[#B3465F] dark:text-[#D96B84]" aria-hidden="true" />
+          <span>Foto do prato</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onQuickAction('activity')}
+          className="inline-flex items-center gap-2 min-h-[44px] px-3.5 py-2 rounded-xl bg-white dark:bg-[#1C1024] border border-[#E6DAEE] dark:border-[#3A2447] hover:border-[#10B981] text-xs font-semibold text-[#23112B] dark:text-[#F6EFF9] cursor-pointer"
+        >
+          <Dumbbell className="w-4 h-4 text-[#10B981]" aria-hidden="true" />
+          <span>Treino</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onQuickAction('sleep')}
+          className="inline-flex items-center gap-2 min-h-[44px] px-3.5 py-2 rounded-xl bg-white dark:bg-[#1C1024] border border-[#E6DAEE] dark:border-[#3A2447] hover:border-[#7C3AED] text-xs font-semibold text-[#23112B] dark:text-[#F6EFF9] cursor-pointer"
+        >
+          <MoonStar className="w-4 h-4 text-[#7C3AED]" aria-hidden="true" />
+          <span>Sono</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onQuickAction('mood')}
+          className="inline-flex items-center gap-2 min-h-[44px] px-3.5 py-2 rounded-xl bg-white dark:bg-[#1C1024] border border-[#E6DAEE] dark:border-[#3A2447] hover:border-[#F59E0B] text-xs font-semibold text-[#23112B] dark:text-[#F6EFF9] cursor-pointer"
+        >
+          <Smile className="w-4 h-4 text-[#F59E0B]" aria-hidden="true" />
+          <span>Humor</span>
+        </button>
       </section>
 
       {/* M.O.N.A. Four-Pillar Strip */}
@@ -120,12 +241,37 @@ export const HomePage: React.FC<HomePageProps> = ({ bundle, onNavigate }) => {
 
       {/* Visual Dashboard Charts Grid (Real Data & Truthful Empty States) */}
       <section aria-label="Gráficos e indicadores" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        <WeightMeasuresChart profile={profile} onNavigate={onNavigate} />
-        <CaloriesProteinChart profile={profile} onNavigate={onNavigate} />
-        <HydrationGaugeChart profile={profile} onNavigate={onNavigate} />
-        <ActivityWeeklyChart profile={profile} onNavigate={onNavigate} />
+        <WeightMeasuresChart
+          profile={profile}
+          snapshot={snapshot}
+          habitColors={preferences.habitColors}
+          onNavigate={onNavigate}
+        />
+        <CaloriesProteinChart
+          profile={profile}
+          snapshot={snapshot}
+          habitColors={preferences.habitColors}
+          onNavigate={onNavigate}
+        />
+        <HydrationGaugeChart
+          profile={profile}
+          snapshot={snapshot}
+          habitColors={preferences.habitColors}
+          onNavigate={onNavigate}
+        />
+        <ActivityWeeklyChart
+          profile={profile}
+          snapshot={snapshot}
+          habitColors={preferences.habitColors}
+          onNavigate={onNavigate}
+        />
         <div className="md:col-span-2 lg:col-span-2">
-          <SleepMoodChart profile={profile} onNavigate={onNavigate} />
+          <SleepMoodChart
+            profile={profile}
+            snapshot={snapshot}
+            habitColors={preferences.habitColors}
+            onNavigate={onNavigate}
+          />
         </div>
       </section>
     </div>

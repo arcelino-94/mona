@@ -68,6 +68,10 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             Nutrição, atividade, hidratação e sono reunidos em um painel visual leve e com personalidade.
           </p>
 
+          <p className="text-xs sm:text-sm text-[#64506F] dark:text-[#B79FC9] max-w-lg leading-relaxed">
+            A interface de conversa da MONA já está pronta no painel; a conexão com a assistente (backend seguro) é a próxima ativação.
+          </p>
+
           <div className="flex flex-wrap items-center gap-3 pt-1">
             <button
               type="button"

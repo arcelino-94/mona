@@ -109,6 +109,12 @@
         "dailyWaterGoalMl": {
           "type": "integer"
         },
+        "dailyMealsGoalCount": {
+          "type": "integer"
+        },
+        "dailySleepGoalHours": {
+          "type": "number"
+        },
         "dietaryRestrictions": {
           "type": "array"
         },
@@ -245,6 +251,9 @@
         "quietHoursEnd": {
           "type": "string",
           "maxLength": 5
+        },
+        "habitColors": {
+          "type": "object"
         },
         "createdAt": {
           "type": "string",
@@ -697,6 +706,81 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Conversa ativa do usuário com a MONA em users/{userId}/conversations/{conversationId}.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "status": { "type": "string", "enum": ["active", "archived"] },
+        "messageCount": { "type": "integer" },
+        "lastMessagePreview": { "type": "string", "maxLength": 160 },
+        "lastMessageAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "title", "status", "messageCount", "createdAt", "updatedAt"]
+    },
+    "ConversationMessage": {
+      "title": "ConversationMessage",
+      "description": "Mensagem persistida dentro da subcoleção messages de uma conversa da MONA.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "conversationId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "role": { "type": "string", "enum": ["user", "assistant"] },
+        "content": { "type": "string", "minLength": 1, "maxLength": 4000 },
+        "status": { "type": "string", "enum": ["saved", "sent", "backend_pending", "error"] },
+        "personality": { "type": "string", "enum": ["carinhosa", "amiga", "treinadora", "acida"] },
+        "dateKey": { "type": "string", "minLength": 10, "maxLength": 10 },
+        "timeHHMM": { "type": "string", "minLength": 5, "maxLength": 5 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerUid",
+        "conversationId",
+        "role",
+        "content",
+        "status",
+        "dateKey",
+        "timeHHMM",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MonaEvent": {
+      "title": "MonaEvent",
+      "description": "Evento operacional append-only da fundação de memória (users/{userId}/events/{eventId}).",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "type": {
+          "type": "string",
+          "enum": [
+            "chat_message_sent",
+            "chat_message_received",
+            "chat_backend_pending",
+            "chat_backend_error",
+            "profile_updated",
+            "preferences_updated",
+            "record_logged",
+            "proactive_prompt_shown",
+            "proactive_prompt_clicked",
+            "proactive_prompt_dismissed",
+            "proactive_push_configured"
+          ]
+        },
+        "source": { "type": "string", "enum": ["chat", "profile", "preferences", "diary", "system"] },
+        "dateKey": { "type": "string", "minLength": 10, "maxLength": 10 },
+        "conversationId": { "type": "string", "maxLength": 128 },
+        "messageId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "type", "source", "dateKey", "createdAt"]
     }
   },
   "firestore": {
@@ -706,7 +790,7 @@
     },
     "/users/{userId}/profile/{docId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
-      "description": "Perfil pessoal, físico, objetivos e rotina alimentar (documento singleton 'main')."
+      "description": "Perfil pessoal, fuso horário, metas, unidades, hábitos e rotina alimentar (documento singleton 'main')."
     },
     "/users/{userId}/healthProfile/{docId}": {
       "schema": { "$ref": "#/entities/HealthProfile" },
@@ -714,7 +798,19 @@
     },
     "/users/{userId}/preferences/{docId}": {
       "schema": { "$ref": "#/entities/UserPreferences" },
-      "description": "Preferências de personalidade da MONA, tema e notificações na abertura (documento singleton 'main')."
+      "description": "Preferências de personalidade da MONA, comunicação proativa, silêncio e tema (documento singleton 'main')."
+    },
+    "/users/{userId}/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "Conversas da MONA com o usuário (ex: documento 'active')."
+    },
+    "/users/{userId}/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ConversationMessage" },
+      "description": "Mensagens da conversa armazenadas em subcoleção isolada por usuário."
+    },
+    "/users/{userId}/events/{eventId}": {
+      "schema": { "$ref": "#/entities/MonaEvent" },
+      "description": "Eventos operacionais append-only para contexto e proatividade futura."
     },
     "/users/{userId}/nutritionLogs/{entryId}": {
       "schema": { "$ref": "#/entities/NutritionLog" },

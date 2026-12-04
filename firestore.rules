@@ -137,13 +137,25 @@ service cloud.firestore {
         'age',
         'heightCm',
         'currentWeightKg',
+        'targetWeightKg',
         'biologicalSex',
+        'timezone',
         'goals',
+        'trackedHabits',
         'workRoutine',
         'wakeTimeHabitual',
         'sleepTimeHabitual',
+        'preferredWorkoutTime',
+        'weightUnit',
+        'volumeUnit',
         'dailyWaterGoalMl',
+        'dailyCaloriesGoalKcal',
+        'dailyProteinGoalG',
+        'dailyMealsGoalCount',
+        'dailySleepGoalHours',
+        'weeklyWorkoutGoalDays',
         'dietaryRestrictions',
+        'foodPreferences',
         'allergies',
         'createdAt',
         'updatedAt'
@@ -156,13 +168,25 @@ service cloud.firestore {
         && (!('age' in data) || isIntRange(data.age, 13, 120))
         && (!('heightCm' in data) || isNumberRange(data.heightCm, 80, 250))
         && (!('currentWeightKg' in data) || isNumberRange(data.currentWeightKg, 20, 400))
+        && (!('targetWeightKg' in data) || isNumberRange(data.targetWeightKg, 20, 400))
         && data.biologicalSex in ['female', 'male', 'not_informed']
+        && (!('timezone' in data) || isStringBounded(data.timezone, 3, 64))
         && isStringList(data.goals, 10)
+        && (!('trackedHabits' in data) || isStringList(data.trackedHabits, 6))
         && data.workRoutine in ['sedentary', 'mixed', 'active', 'not_informed']
         && (!('wakeTimeHabitual' in data) || isTimeHHMM(data.wakeTimeHabitual))
         && (!('sleepTimeHabitual' in data) || isTimeHHMM(data.sleepTimeHabitual))
+        && (!('preferredWorkoutTime' in data) || isTimeHHMM(data.preferredWorkoutTime))
+        && (!('weightUnit' in data) || data.weightUnit in ['kg', 'lb'])
+        && (!('volumeUnit' in data) || data.volumeUnit in ['ml', 'l'])
         && isIntRange(data.dailyWaterGoalMl, 500, 10000)
+        && (!('dailyCaloriesGoalKcal' in data) || isIntRange(data.dailyCaloriesGoalKcal, 500, 10000))
+        && (!('dailyProteinGoalG' in data) || isIntRange(data.dailyProteinGoalG, 10, 500))
+        && (!('dailyMealsGoalCount' in data) || isIntRange(data.dailyMealsGoalCount, 1, 8))
+        && (!('dailySleepGoalHours' in data) || isNumberRange(data.dailySleepGoalHours, 4, 14))
+        && (!('weeklyWorkoutGoalDays' in data) || isIntRange(data.weeklyWorkoutGoalDays, 0, 7))
         && isStringList(data.dietaryRestrictions, 20)
+        && (!('foodPreferences' in data) || isStringList(data.foodPreferences, 20))
         && isStringList(data.allergies, 20)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -197,6 +221,36 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidHabitReminders(val) {
+      let reminderKeys = ['nutrition', 'hydration', 'activity', 'sleep', 'mood', 'bodyMetrics'];
+      return val is map
+        && val.keys().hasAll(reminderKeys)
+        && val.keys().hasOnly(reminderKeys)
+        && val.nutrition is bool
+        && val.hydration is bool
+        && val.activity is bool
+        && val.sleep is bool
+        && val.mood is bool
+        && val.bodyMetrics is bool;
+    }
+
+    function isHexColor(val) {
+      return val is string && val.size() == 7 && val.matches('^#[0-9a-fA-F]{6}$');
+    }
+
+    function isValidHabitColors(val) {
+      let colorKeys = ['nutrition', 'hydration', 'activity', 'sleep', 'mood', 'bodyMetrics'];
+      return val is map
+        && val.keys().hasAll(colorKeys)
+        && val.keys().hasOnly(colorKeys)
+        && isHexColor(val.nutrition)
+        && isHexColor(val.hydration)
+        && isHexColor(val.activity)
+        && isHexColor(val.sleep)
+        && isHexColor(val.mood)
+        && isHexColor(val.bodyMetrics);
+    }
+
     // Validation Blueprint: UserPreferences (/users/{userId}/preferences/main)
     function isValidUserPreferences(data, userId) {
       let requiredKeys = [
@@ -216,12 +270,36 @@ service cloud.firestore {
         'createdAt',
         'updatedAt'
       ];
+      let allowedKeys = [
+        'ownerUid',
+        'personality',
+        'provocationIntensity',
+        'acidaIntensity',
+        'motivationalFrequency',
+        'allowProfanity',
+        'useEmojis',
+        'responseLength',
+        'encouragementStyle',
+        'avoidedTopics',
+        'themeMode',
+        'proactiveOnOpen',
+        'notificationsEnabled',
+        'quietHoursStart',
+        'quietHoursEnd',
+        'proactiveDailyLimit',
+        'habitReminders',
+        'habitColors',
+        'notificationsPausedUntil',
+        'createdAt',
+        'updatedAt'
+      ];
       return data.keys().hasAll(requiredKeys)
-        && data.keys().hasOnly(requiredKeys)
+        && data.keys().hasOnly(allowedKeys)
         && data.ownerUid == userId
         && data.ownerUid == request.auth.uid
         && data.personality in ['carinhosa', 'amiga', 'treinadora', 'acida']
         && isIntRange(data.provocationIntensity, 1, 3)
+        && (!('acidaIntensity' in data) || data.acidaIntensity in ['leve', 'moderada', 'forte'])
         && data.motivationalFrequency in ['low', 'medium', 'high']
         && data.allowProfanity is bool
         && data.useEmojis is bool
@@ -230,10 +308,132 @@ service cloud.firestore {
         && isStringList(data.avoidedTopics, 15)
         && data.themeMode in ['light', 'dark', 'system']
         && data.proactiveOnOpen is bool
+        && (!('notificationsEnabled' in data) || data.notificationsEnabled is bool)
         && isTimeHHMM(data.quietHoursStart)
         && isTimeHHMM(data.quietHoursEnd)
+        && (!('proactiveDailyLimit' in data) || isIntRange(data.proactiveDailyLimit, 0, 10))
+        && (!('habitReminders' in data) || isValidHabitReminders(data.habitReminders))
+        && (!('habitColors' in data) || isValidHabitColors(data.habitColors))
+        && (!('notificationsPausedUntil' in data) || isStringBounded(data.notificationsPausedUntil, 10, 40))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: Conversation (/users/{userId}/conversations/{conversationId})
+    function isValidConversation(data, userId) {
+      let requiredKeys = [
+        'ownerUid',
+        'title',
+        'status',
+        'messageCount',
+        'createdAt',
+        'updatedAt'
+      ];
+      let allowedKeys = [
+        'ownerUid',
+        'title',
+        'status',
+        'messageCount',
+        'lastMessagePreview',
+        'lastMessageAt',
+        'createdAt',
+        'updatedAt'
+      ];
+      return data.keys().hasAll(requiredKeys)
+        && data.keys().hasOnly(allowedKeys)
+        && data.ownerUid == userId
+        && data.ownerUid == request.auth.uid
+        && isStringBounded(data.title, 1, 120)
+        && data.status in ['active', 'archived']
+        && isIntRange(data.messageCount, 0, 100000)
+        && (!('lastMessagePreview' in data) || isStringBounded(data.lastMessagePreview, 1, 160))
+        && (!('lastMessageAt' in data) || data.lastMessageAt is timestamp)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: ConversationMessage (/users/{userId}/conversations/{conversationId}/messages/{messageId})
+    function isValidConversationMessage(data, userId, conversationId) {
+      let requiredKeys = [
+        'ownerUid',
+        'conversationId',
+        'role',
+        'content',
+        'status',
+        'dateKey',
+        'timeHHMM',
+        'createdAt',
+        'updatedAt'
+      ];
+      let allowedKeys = [
+        'ownerUid',
+        'conversationId',
+        'role',
+        'content',
+        'status',
+        'personality',
+        'dateKey',
+        'timeHHMM',
+        'createdAt',
+        'updatedAt'
+      ];
+      return data.keys().hasAll(requiredKeys)
+        && data.keys().hasOnly(allowedKeys)
+        && data.ownerUid == userId
+        && data.ownerUid == request.auth.uid
+        && data.conversationId == conversationId
+        && data.role in ['user', 'assistant']
+        && isStringBounded(data.content, 1, 4000)
+        && data.status in ['saved', 'sent', 'backend_pending', 'error']
+        && (!('personality' in data) || data.personality in ['carinhosa', 'amiga', 'treinadora', 'acida'])
+        && isDateKey(data.dateKey)
+        && isTimeHHMM(data.timeHHMM)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: MonaEvent (/users/{userId}/events/{eventId})
+    function isValidMonaEvent(data, userId) {
+      let requiredKeys = [
+        'ownerUid',
+        'type',
+        'source',
+        'dateKey',
+        'createdAt'
+      ];
+      let allowedKeys = [
+        'ownerUid',
+        'type',
+        'source',
+        'dateKey',
+        'conversationId',
+        'messageId',
+        'summary',
+        'createdAt'
+      ];
+      return data.keys().hasAll(requiredKeys)
+        && data.keys().hasOnly(allowedKeys)
+        && data.ownerUid == userId
+        && data.ownerUid == request.auth.uid
+        && data.type in [
+          'chat_message_sent',
+          'chat_message_received',
+          'chat_backend_pending',
+          'chat_backend_error',
+          'profile_updated',
+          'preferences_updated',
+          'record_logged',
+          'proactive_prompt_shown',
+          'proactive_prompt_clicked',
+          'proactive_prompt_dismissed',
+          'proactive_push_configured'
+        ]
+        && data.source in ['chat', 'profile', 'preferences', 'diary', 'system']
+        && isDateKey(data.dateKey)
+        && (!('conversationId' in data) || isValidId(data.conversationId))
+        && (!('messageId' in data) || isValidId(data.messageId))
+        && (!('summary' in data) || isStringBounded(data.summary, 0, 240))
+        && data.createdAt is timestamp;
     }
 
     // Validation Blueprint: NutritionLog (/users/{userId}/nutritionLogs/{entryId})
@@ -556,13 +756,25 @@ service cloud.firestore {
             'age',
             'heightCm',
             'currentWeightKg',
+            'targetWeightKg',
             'biologicalSex',
+            'timezone',
             'goals',
+            'trackedHabits',
             'workRoutine',
             'wakeTimeHabitual',
             'sleepTimeHabitual',
+            'preferredWorkoutTime',
+            'weightUnit',
+            'volumeUnit',
             'dailyWaterGoalMl',
+            'dailyCaloriesGoalKcal',
+            'dailyProteinGoalG',
+            'dailyMealsGoalCount',
+            'dailySleepGoalHours',
+            'weeklyWorkoutGoalDays',
             'dietaryRestrictions',
+            'foodPreferences',
             'allergies',
             'updatedAt'
           ]);
@@ -619,6 +831,7 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'personality',
             'provocationIntensity',
+            'acidaIntensity',
             'motivationalFrequency',
             'allowProfanity',
             'useEmojis',
@@ -627,11 +840,106 @@ service cloud.firestore {
             'avoidedTopics',
             'themeMode',
             'proactiveOnOpen',
+            'notificationsEnabled',
             'quietHoursStart',
             'quietHoursEnd',
+            'proactiveDailyLimit',
+            'habitReminders',
+            'habitColors',
+            'notificationsPausedUntil',
             'updatedAt'
           ]);
         allow delete: if isValidId(userId) && docId == 'main' && isOwner(userId);
+      }
+
+      match /conversations/{conversationId} {
+        allow list: if isValidId(userId)
+          && isOwner(userId)
+          && resource.data.ownerUid == request.auth.uid;
+        allow get: if isValidId(userId)
+          && isValidId(conversationId)
+          && isOwner(userId);
+        allow create: if isValidId(userId)
+          && isValidId(conversationId)
+          && isOwner(userId)
+          && existsAfter(/databases/$(database)/documents/users/$(userId))
+          && isValidConversation(request.resource.data, userId)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(conversationId)
+          && isOwner(userId)
+          && isValidConversation(request.resource.data, userId)
+          && request.resource.data.ownerUid == resource.data.ownerUid
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'title',
+            'status',
+            'messageCount',
+            'lastMessagePreview',
+            'lastMessageAt',
+            'updatedAt'
+          ]);
+        allow delete: if isValidId(userId)
+          && isValidId(conversationId)
+          && isOwner(userId);
+
+        match /messages/{messageId} {
+          allow list: if isValidId(userId)
+            && isValidId(conversationId)
+            && isOwner(userId)
+            && resource.data.ownerUid == request.auth.uid;
+          allow get: if isValidId(userId)
+            && isValidId(conversationId)
+            && isValidId(messageId)
+            && isOwner(userId);
+          allow create: if isValidId(userId)
+            && isValidId(conversationId)
+            && isValidId(messageId)
+            && isOwner(userId)
+            && existsAfter(/databases/$(database)/documents/users/$(userId))
+            && isValidConversationMessage(request.resource.data, userId, conversationId)
+            && request.resource.data.createdAt == request.time
+            && request.resource.data.updatedAt == request.time;
+          allow update: if isValidId(userId)
+            && isValidId(conversationId)
+            && isValidId(messageId)
+            && isOwner(userId)
+            && isValidConversationMessage(request.resource.data, userId, conversationId)
+            && request.resource.data.ownerUid == resource.data.ownerUid
+            && request.resource.data.conversationId == resource.data.conversationId
+            && request.resource.data.role == resource.data.role
+            && request.resource.data.createdAt == resource.data.createdAt
+            && request.resource.data.updatedAt == request.time
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'status',
+              'updatedAt'
+            ]);
+          allow delete: if isValidId(userId)
+            && isValidId(conversationId)
+            && isValidId(messageId)
+            && isOwner(userId);
+        }
+      }
+
+      match /events/{eventId} {
+        allow list: if isValidId(userId)
+          && isOwner(userId)
+          && resource.data.ownerUid == request.auth.uid;
+        allow get: if isValidId(userId)
+          && isValidId(eventId)
+          && isOwner(userId);
+        allow create: if isValidId(userId)
+          && isValidId(eventId)
+          && isOwner(userId)
+          && existsAfter(/databases/$(database)/documents/users/$(userId))
+          && isValidMonaEvent(request.resource.data, userId)
+          && request.resource.data.createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId)
+          && isValidId(eventId)
+          && isOwner(userId);
       }
 
       match /nutritionLogs/{entryId} {
