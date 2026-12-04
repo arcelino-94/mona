@@ -63,7 +63,7 @@ export const MonaLogoMark: React.FC<{ size?: 'sm' | 'md' }> = ({ size = 'md' }) 
         <React.Fragment key={char}>
           <span
             className={`${
-              size === 'sm' ? 'text-xl' : 'text-2xl'
+              size === 'sm' ? 'text-xl' : 'text-xl sm:text-2xl'
             } ${
               index === 2
                 ? 'text-[#B3465F] dark:text-[#D96B84]'
@@ -88,30 +88,30 @@ export const MonaLogoMark: React.FC<{ size?: 'sm' | 'md' }> = ({ size = 'md' }) 
 
 export const MonaPillarsGraphic: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
   return (
-    <div className="grid grid-cols-2 gap-3">
+    <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
       {MONA_PILLARS.map((pillar) => {
         const Icon = pillar.icon;
         return (
           <div
             key={pillar.letter}
-            className="rounded-2xl bg-[#FAF7FB] dark:bg-[#120A17] border border-[#E6DAEE] dark:border-[#3A2447] p-4 flex flex-col justify-between gap-3"
+            className="h-full min-w-0 w-full max-w-full rounded-2xl bg-[#FAF7FB] dark:bg-[#120A17] border border-[#E6DAEE] dark:border-[#3A2447] p-3 sm:p-4 flex flex-col justify-start gap-2.5 sm:gap-3 overflow-hidden"
           >
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-display text-2xl font-semibold text-[#5B2358] dark:text-[#E8D6F5]">
+            <div className="flex items-center justify-between gap-2 min-w-0 w-full">
+              <span className="font-display text-xl sm:text-2xl font-semibold text-[#5B2358] dark:text-[#E8D6F5] leading-none shrink-0">
                 {pillar.letter}
               </span>
               <span
-                className={`w-9 h-9 rounded-xl ${pillar.surfaceClass} ${pillar.iconClass} flex items-center justify-center shrink-0`}
+                className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl ${pillar.surfaceClass} ${pillar.iconClass} flex items-center justify-center shrink-0`}
               >
                 <Icon className="w-4 h-4" aria-hidden="true" />
               </span>
             </div>
-            <div>
-              <p className="text-sm font-semibold text-[#23112B] dark:text-[#F6EFF9]">
+            <div className="min-w-0 w-full">
+              <p className="text-[13px] sm:text-sm font-semibold text-[#23112B] dark:text-[#F6EFF9] leading-snug max-w-full break-words [overflow-wrap:anywhere]">
                 {pillar.title}
               </p>
               {!compact && (
-                <p className="text-xs text-[#64506F] dark:text-[#B79FC9] mt-0.5 leading-snug">
+                <p className="text-xs text-[#64506F] dark:text-[#B79FC9] mt-1 leading-snug max-w-full break-words [overflow-wrap:anywhere]">
                   {pillar.caption}
                 </p>
               )}
@@ -146,7 +146,7 @@ export const HowItWorksModal: React.FC<HowItWorksModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-2xl rounded-3xl bg-white dark:bg-[#1C1024] border border-[#E6DAEE] dark:border-[#3A2447] p-6 sm:p-8 space-y-6 my-auto">
+      <div className="w-full max-w-2xl rounded-3xl bg-white dark:bg-[#1C1024] border border-[#E6DAEE] dark:border-[#3A2447] p-4 sm:p-8 space-y-6 my-auto">
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-1">
             <MonaLogoMark size="sm" />

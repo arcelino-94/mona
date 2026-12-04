@@ -83,7 +83,7 @@ export const HomePage: React.FC<HomePageProps> = ({ bundle, onNavigate }) => {
       </section>
 
       {/* M.O.N.A. Four-Pillar Strip */}
-      <section aria-label="Pilares M.O.N.A." className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <section aria-label="Pilares M.O.N.A." className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
         {MONA_PILLARS.map((pillar) => {
           const Icon = pillar.icon;
           const targetTab: MonaTab =
@@ -97,17 +97,19 @@ export const HomePage: React.FC<HomePageProps> = ({ bundle, onNavigate }) => {
               key={pillar.letter}
               type="button"
               onClick={() => onNavigate(targetTab)}
-              className="text-left rounded-2xl bg-white dark:bg-[#1C1024] border border-[#E6DAEE] dark:border-[#3A2447] hover:border-[#B892D6] p-4 flex items-center gap-3 transition-colors cursor-pointer"
+              className="h-full min-w-0 w-full max-w-full text-left rounded-2xl bg-white dark:bg-[#1C1024] border border-[#E6DAEE] dark:border-[#3A2447] hover:border-[#B892D6] p-3 sm:p-4 flex flex-col sm:flex-row sm:items-start gap-2.5 sm:gap-3 transition-colors cursor-pointer overflow-hidden"
             >
-              <span className="w-10 h-10 rounded-xl bg-[#F3ECF8] dark:bg-[#261630] flex items-center justify-center font-display text-lg font-semibold text-[#5B2358] dark:text-[#E8D6F5] shrink-0">
+              <span className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-[#F3ECF8] dark:bg-[#261630] flex items-center justify-center font-display text-lg font-semibold text-[#5B2358] dark:text-[#E8D6F5] shrink-0">
                 {pillar.letter}
               </span>
-              <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
+              <div className="min-w-0 w-full">
+                <div className="flex items-center gap-1.5 min-w-0">
                   <Icon className="w-3.5 h-3.5 text-[#B3465F] dark:text-[#D96B84] shrink-0" aria-hidden="true" />
-                  <p className="text-sm font-semibold truncate">{pillar.title}</p>
+                  <p className="text-[13px] sm:text-sm font-semibold leading-snug max-w-full break-words [overflow-wrap:anywhere]">
+                    {pillar.title}
+                  </p>
                 </div>
-                <p className="text-[11px] text-[#64506F] dark:text-[#B79FC9] truncate mt-0.5">
+                <p className="text-[11px] sm:text-xs text-[#64506F] dark:text-[#B79FC9] mt-0.5 leading-snug max-w-full break-words [overflow-wrap:anywhere]">
                   {pillar.caption}
                 </p>
               </div>

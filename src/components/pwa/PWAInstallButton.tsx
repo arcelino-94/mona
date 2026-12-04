@@ -15,10 +15,18 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
       <button
         type="button"
         onClick={() => void install()}
-        className="inline-flex items-center justify-center gap-2 min-h-[40px] px-4 py-2 rounded-xl bg-[#C25970] hover:bg-[#AA495F] dark:bg-[#D96B84] dark:hover:bg-[#C25970] text-white text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+        aria-label={compact ? 'Instalar aplicativo' : undefined}
+        title="Instalar MONA"
+        className={
+          compact
+            ? 'inline-flex items-center justify-center gap-2 min-h-[40px] sm:min-h-[44px] min-w-[40px] sm:min-w-0 px-2.5 sm:px-3.5 py-2 rounded-xl bg-[#C25970] hover:bg-[#AA495F] dark:bg-[#D96B84] dark:hover:bg-[#C25970] text-white text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer'
+            : 'inline-flex items-center justify-center gap-2 min-h-[40px] px-4 py-2 rounded-xl bg-[#C25970] hover:bg-[#AA495F] dark:bg-[#D96B84] dark:hover:bg-[#C25970] text-white text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer'
+        }
       >
-        <Download className="w-4 h-4" aria-hidden="true" />
-        <span>{compact ? 'Instalar' : 'Instalar MONA'}</span>
+        <Download className="w-4 h-4 shrink-0" aria-hidden="true" />
+        <span className={compact ? 'hidden sm:inline' : ''}>
+          {compact ? 'Instalar' : 'Instalar MONA'}
+        </span>
       </button>
     );
   }
@@ -29,10 +37,16 @@ export const PWAInstallButton: React.FC<{ compact?: boolean }> = ({ compact = fa
         <button
           type="button"
           onClick={() => setShowIOSGuide(true)}
-          className="inline-flex items-center justify-center gap-2 min-h-[40px] px-3.5 py-2 rounded-xl border border-[#E6DAEE] dark:border-[#3A2447] bg-[#F3ECF8] dark:bg-[#261630] text-[#23112B] dark:text-[#F6EFF9] text-xs font-medium hover:border-[#B892D6] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          aria-label={compact ? 'Instalar no iPhone' : undefined}
+          title="Instalar no iPhone"
+          className={
+            compact
+              ? 'inline-flex items-center justify-center gap-2 min-h-[40px] sm:min-h-[44px] min-w-[40px] sm:min-w-0 px-2.5 sm:px-3.5 py-2 rounded-xl border border-[#E6DAEE] dark:border-[#3A2447] bg-[#F3ECF8] dark:bg-[#261630] text-[#23112B] dark:text-[#F6EFF9] text-xs font-medium hover:border-[#B892D6] transition-colors whitespace-nowrap shrink-0 cursor-pointer'
+              : 'inline-flex items-center justify-center gap-2 min-h-[40px] px-3.5 py-2 rounded-xl border border-[#E6DAEE] dark:border-[#3A2447] bg-[#F3ECF8] dark:bg-[#261630] text-[#23112B] dark:text-[#F6EFF9] text-xs font-medium hover:border-[#B892D6] transition-colors whitespace-nowrap shrink-0 cursor-pointer'
+          }
         >
-          <Smartphone className="w-4 h-4 text-[#C25970] dark:text-[#D96B84]" aria-hidden="true" />
-          <span>Instalar no iPhone</span>
+          <Smartphone className="w-4 h-4 text-[#C25970] dark:text-[#D96B84] shrink-0" aria-hidden="true" />
+          <span className={compact ? 'hidden sm:inline' : ''}>Instalar no iPhone</span>
         </button>
 
         {showIOSGuide && (
