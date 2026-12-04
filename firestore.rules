@@ -36,8 +36,69 @@ service cloud.firestore {
       return val is string && val.size() >= minLen && val.size() <= maxLen;
     }
 
+    // Regra de negócio separada de tipo: elementos de lista devem ser strings não vazias ("" é rejeitado) e <= 120 chars.
+    // Firestore Rules CEL não possui laços/all(), e os limites do schema vão até 25 itens.
+    // Índices >= maxItems ou >= val.size() sofrem curto-circuito sem custo de leitura adicional.
+    function isValidListItem(val, idx, maxItems) {
+      return idx >= maxItems
+        || val.size() <= idx
+        || (val[idx] is string && val[idx].size() >= 1 && val[idx].size() <= 120);
+    }
+
     function isStringList(val, maxItems) {
-      return val is list && val.size() <= maxItems && (val.size() == 0 || (val[0] is string && val[0].size() <= 120));
+      return val is list
+        && maxItems >= 0
+        && maxItems <= 25
+        && val.size() <= maxItems
+        && isValidListItem(val, 0, maxItems)
+        && isValidListItem(val, 1, maxItems)
+        && isValidListItem(val, 2, maxItems)
+        && isValidListItem(val, 3, maxItems)
+        && isValidListItem(val, 4, maxItems)
+        && isValidListItem(val, 5, maxItems)
+        && isValidListItem(val, 6, maxItems)
+        && isValidListItem(val, 7, maxItems)
+        && isValidListItem(val, 8, maxItems)
+        && isValidListItem(val, 9, maxItems)
+        && isValidListItem(val, 10, maxItems)
+        && isValidListItem(val, 11, maxItems)
+        && isValidListItem(val, 12, maxItems)
+        && isValidListItem(val, 13, maxItems)
+        && isValidListItem(val, 14, maxItems)
+        && isValidListItem(val, 15, maxItems)
+        && isValidListItem(val, 16, maxItems)
+        && isValidListItem(val, 17, maxItems)
+        && isValidListItem(val, 18, maxItems)
+        && isValidListItem(val, 19, maxItems)
+        && isValidListItem(val, 20, maxItems)
+        && isValidListItem(val, 21, maxItems)
+        && isValidListItem(val, 22, maxItems)
+        && isValidListItem(val, 23, maxItems)
+        && isValidListItem(val, 24, maxItems);
+    }
+
+    function isDateKey(val) {
+      return val is string
+        && val.size() == 10
+        && val.matches('^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$');
+    }
+
+    function isTimeHHMM(val) {
+      return val is string
+        && val.size() == 5
+        && val.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+    }
+
+    function isInputMethod(val) {
+      return val in ['manual', 'text_ai', 'photo_ephemeral', 'audio_ephemeral', 'mixed_ephemeral'];
+    }
+
+    function isNumberRange(val, minVal, maxVal) {
+      return val is number && val >= minVal && val <= maxVal;
+    }
+
+    function isIntRange(val, minVal, maxVal) {
+      return val is int && val >= minVal && val <= maxVal;
     }
 
     // Validation Blueprint: UserAccount (/users/{userId})
@@ -121,17 +182,15 @@ service cloud.firestore {
         && data.ownerUid == userId
         && data.ownerUid == request.auth.uid
         && isStringBounded(data.nickname, 1, 60)
-        && (!('age' in data) || (data.age is int && data.age >= 13 && data.age <= 120))
-        && (!('heightCm' in data) || (data.heightCm is number && data.heightCm >= 80 && data.heightCm <= 250))
-        && (!('currentWeightKg' in data) || (data.currentWeightKg is number && data.currentWeightKg >= 20 && data.currentWeightKg <= 400))
+        && (!('age' in data) || isIntRange(data.age, 13, 120))
+        && (!('heightCm' in data) || isNumberRange(data.heightCm, 80, 250))
+        && (!('currentWeightKg' in data) || isNumberRange(data.currentWeightKg, 20, 400))
         && data.biologicalSex in ['female', 'male', 'not_informed']
         && isStringList(data.goals, 10)
         && data.workRoutine in ['sedentary', 'mixed', 'active', 'not_informed']
-        && (!('wakeTimeHabitual' in data) || (data.wakeTimeHabitual is string && data.wakeTimeHabitual.size() <= 5 && data.wakeTimeHabitual.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')))
-        && (!('sleepTimeHabitual' in data) || (data.sleepTimeHabitual is string && data.sleepTimeHabitual.size() <= 5 && data.sleepTimeHabitual.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')))
-        && data.dailyWaterGoalMl is int
-        && data.dailyWaterGoalMl >= 500
-        && data.dailyWaterGoalMl <= 10000
+        && (!('wakeTimeHabitual' in data) || isTimeHHMM(data.wakeTimeHabitual))
+        && (!('sleepTimeHabitual' in data) || isTimeHHMM(data.sleepTimeHabitual))
+        && isIntRange(data.dailyWaterGoalMl, 500, 10000)
         && isStringList(data.dietaryRestrictions, 20)
         && isStringList(data.allergies, 20)
         && data.createdAt is timestamp
@@ -193,9 +252,7 @@ service cloud.firestore {
         && data.ownerUid == userId
         && data.ownerUid == request.auth.uid
         && data.personality in ['carinhosa', 'amiga', 'treinadora', 'acida']
-        && data.provocationIntensity is int
-        && data.provocationIntensity >= 1
-        && data.provocationIntensity <= 3
+        && isIntRange(data.provocationIntensity, 1, 3)
         && data.motivationalFrequency in ['low', 'medium', 'high']
         && data.allowProfanity is bool
         && data.useEmojis is bool
@@ -204,8 +261,285 @@ service cloud.firestore {
         && isStringList(data.avoidedTopics, 15)
         && data.themeMode in ['light', 'dark', 'system']
         && data.proactiveOnOpen is bool
-        && data.quietHoursStart is string && data.quietHoursStart.size() == 5 && data.quietHoursStart.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
-        && data.quietHoursEnd is string && data.quietHoursEnd.size() == 5 && data.quietHoursEnd.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$')
+        && isTimeHHMM(data.quietHoursStart)
+        && isTimeHHMM(data.quietHoursEnd)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: NutritionLog (/users/{userId}/nutritionLogs/{entryId})
+    function isValidNutritionLog(data, userId) {
+      let requiredKeys = [
+        'ownerUid',
+        'dateKey',
+        'timeHHMM',
+        'mealType',
+        'summary',
+        'items',
+        'isEstimate',
+        'estimationBasis',
+        'inputMethod',
+        'notes',
+        'createdAt',
+        'updatedAt'
+      ];
+      let allowedKeys = [
+        'ownerUid',
+        'dateKey',
+        'timeHHMM',
+        'mealType',
+        'summary',
+        'items',
+        'estimatedCaloriesKcal',
+        'estimatedProteinG',
+        'estimatedCarbsG',
+        'estimatedFatG',
+        'isEstimate',
+        'estimationBasis',
+        'inputMethod',
+        'notes',
+        'createdAt',
+        'updatedAt'
+      ];
+      return data.keys().hasAll(requiredKeys)
+        && data.keys().hasOnly(allowedKeys)
+        && isValidId(data.ownerUid)
+        && data.ownerUid == userId
+        && data.ownerUid == request.auth.uid
+        && isDateKey(data.dateKey)
+        && isTimeHHMM(data.timeHHMM)
+        && data.mealType in ['breakfast', 'lunch', 'dinner', 'snack', 'other']
+        && isStringBounded(data.summary, 1, 200)
+        && isStringList(data.items, 20)
+        && (!('estimatedCaloriesKcal' in data) || isNumberRange(data.estimatedCaloriesKcal, 0, 10000))
+        && (!('estimatedProteinG' in data) || isNumberRange(data.estimatedProteinG, 0, 1000))
+        && (!('estimatedCarbsG' in data) || isNumberRange(data.estimatedCarbsG, 0, 1500))
+        && (!('estimatedFatG' in data) || isNumberRange(data.estimatedFatG, 0, 1000))
+        && data.isEstimate is bool
+        && data.estimationBasis in ['not_calculated', 'user_reported', 'visual_estimate', 'textual_estimate']
+        && isInputMethod(data.inputMethod)
+        && isStringBounded(data.notes, 0, 600)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: HydrationLog (/users/{userId}/hydrationLogs/{entryId})
+    function isValidHydrationLog(data, userId) {
+      let requiredKeys = [
+        'ownerUid',
+        'dateKey',
+        'timeHHMM',
+        'amountMl',
+        'beverageType',
+        'inputMethod',
+        'notes',
+        'createdAt',
+        'updatedAt'
+      ];
+      return data.keys().hasAll(requiredKeys)
+        && data.keys().hasOnly(requiredKeys)
+        && isValidId(data.ownerUid)
+        && data.ownerUid == userId
+        && data.ownerUid == request.auth.uid
+        && isDateKey(data.dateKey)
+        && isTimeHHMM(data.timeHHMM)
+        && isIntRange(data.amountMl, 10, 5000)
+        && data.beverageType in ['water', 'tea', 'coffee', 'electrolyte', 'other']
+        && isInputMethod(data.inputMethod)
+        && isStringBounded(data.notes, 0, 600)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: ActivityLog (/users/{userId}/activityLogs/{entryId})
+    function isValidActivityLog(data, userId) {
+      let requiredKeys = [
+        'ownerUid',
+        'dateKey',
+        'timeHHMM',
+        'activityName',
+        'category',
+        'durationMinutes',
+        'intensity',
+        'isEstimate',
+        'inputMethod',
+        'notes',
+        'createdAt',
+        'updatedAt'
+      ];
+      let allowedKeys = [
+        'ownerUid',
+        'dateKey',
+        'timeHHMM',
+        'activityName',
+        'category',
+        'durationMinutes',
+        'intensity',
+        'estimatedCaloriesBurned',
+        'isEstimate',
+        'inputMethod',
+        'notes',
+        'createdAt',
+        'updatedAt'
+      ];
+      return data.keys().hasAll(requiredKeys)
+        && data.keys().hasOnly(allowedKeys)
+        && isValidId(data.ownerUid)
+        && data.ownerUid == userId
+        && data.ownerUid == request.auth.uid
+        && isDateKey(data.dateKey)
+        && isTimeHHMM(data.timeHHMM)
+        && isStringBounded(data.activityName, 1, 100)
+        && data.category in ['strength', 'cardio', 'mobility', 'sports', 'walk', 'other']
+        && isIntRange(data.durationMinutes, 1, 1440)
+        && data.intensity in ['light', 'moderate', 'vigorous']
+        && (!('estimatedCaloriesBurned' in data) || isNumberRange(data.estimatedCaloriesBurned, 0, 8000))
+        && data.isEstimate is bool
+        && isInputMethod(data.inputMethod)
+        && isStringBounded(data.notes, 0, 600)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: SleepLog (/users/{userId}/sleepLogs/{entryId})
+    function isValidSleepLog(data, userId) {
+      let requiredKeys = [
+        'ownerUid',
+        'dateKey',
+        'bedTime',
+        'wakeTime',
+        'durationMinutes',
+        'quality',
+        'inputMethod',
+        'notes',
+        'createdAt',
+        'updatedAt'
+      ];
+      let allowedKeys = [
+        'ownerUid',
+        'dateKey',
+        'bedTime',
+        'wakeTime',
+        'durationMinutes',
+        'quality',
+        'awakeningsCount',
+        'inputMethod',
+        'notes',
+        'createdAt',
+        'updatedAt'
+      ];
+      return data.keys().hasAll(requiredKeys)
+        && data.keys().hasOnly(allowedKeys)
+        && isValidId(data.ownerUid)
+        && data.ownerUid == userId
+        && data.ownerUid == request.auth.uid
+        && isDateKey(data.dateKey)
+        && isTimeHHMM(data.bedTime)
+        && isTimeHHMM(data.wakeTime)
+        && isIntRange(data.durationMinutes, 0, 1440)
+        && isIntRange(data.quality, 1, 5)
+        && (!('awakeningsCount' in data) || isIntRange(data.awakeningsCount, 0, 30))
+        && isInputMethod(data.inputMethod)
+        && isStringBounded(data.notes, 0, 600)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: MoodLog (/users/{userId}/moodLogs/{entryId})
+    function isValidMoodLog(data, userId) {
+      let requiredKeys = [
+        'ownerUid',
+        'dateKey',
+        'timeHHMM',
+        'moodScore',
+        'tags',
+        'inputMethod',
+        'notes',
+        'createdAt',
+        'updatedAt'
+      ];
+      let allowedKeys = [
+        'ownerUid',
+        'dateKey',
+        'timeHHMM',
+        'moodScore',
+        'energyScore',
+        'stressScore',
+        'tags',
+        'inputMethod',
+        'notes',
+        'createdAt',
+        'updatedAt'
+      ];
+      return data.keys().hasAll(requiredKeys)
+        && data.keys().hasOnly(allowedKeys)
+        && isValidId(data.ownerUid)
+        && data.ownerUid == userId
+        && data.ownerUid == request.auth.uid
+        && isDateKey(data.dateKey)
+        && isTimeHHMM(data.timeHHMM)
+        && isIntRange(data.moodScore, 1, 5)
+        && (!('energyScore' in data) || isIntRange(data.energyScore, 1, 5))
+        && (!('stressScore' in data) || isIntRange(data.stressScore, 1, 5))
+        && isStringList(data.tags, 8)
+        && isInputMethod(data.inputMethod)
+        && isStringBounded(data.notes, 0, 600)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: BodyMetricLog (/users/{userId}/bodyMetricLogs/{entryId})
+    function isValidBodyMetricLog(data, userId) {
+      let requiredKeys = [
+        'ownerUid',
+        'dateKey',
+        'timeHHMM',
+        'inputMethod',
+        'notes',
+        'createdAt',
+        'updatedAt'
+      ];
+      let allowedKeys = [
+        'ownerUid',
+        'dateKey',
+        'timeHHMM',
+        'weightKg',
+        'waistCm',
+        'hipCm',
+        'chestCm',
+        'armCm',
+        'thighCm',
+        'bodyFatPercent',
+        'inputMethod',
+        'notes',
+        'createdAt',
+        'updatedAt'
+      ];
+      return data.keys().hasAll(requiredKeys)
+        && data.keys().hasOnly(allowedKeys)
+        && isValidId(data.ownerUid)
+        && data.ownerUid == userId
+        && data.ownerUid == request.auth.uid
+        && isDateKey(data.dateKey)
+        && isTimeHHMM(data.timeHHMM)
+        && (
+          ('weightKg' in data)
+          || ('waistCm' in data)
+          || ('hipCm' in data)
+          || ('chestCm' in data)
+          || ('armCm' in data)
+          || ('thighCm' in data)
+          || ('bodyFatPercent' in data)
+        )
+        && (!('weightKg' in data) || isNumberRange(data.weightKg, 20, 400))
+        && (!('waistCm' in data) || isNumberRange(data.waistCm, 30, 250))
+        && (!('hipCm' in data) || isNumberRange(data.hipCm, 40, 250))
+        && (!('chestCm' in data) || isNumberRange(data.chestCm, 40, 250))
+        && (!('armCm' in data) || isNumberRange(data.armCm, 10, 100))
+        && (!('thighCm' in data) || isNumberRange(data.thighCm, 20, 150))
+        && (!('bodyFatPercent' in data) || isNumberRange(data.bodyFatPercent, 2, 75))
+        && isInputMethod(data.inputMethod)
+        && isStringBounded(data.notes, 0, 600)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -335,6 +669,236 @@ service cloud.firestore {
             'updatedAt'
           ]);
         allow delete: if isValidId(userId) && docId == 'main' && isOwner(userId);
+      }
+
+      match /nutritionLogs/{entryId} {
+        allow list: if isValidId(userId)
+          && isOwner(userId)
+          && resource.data.ownerUid == request.auth.uid;
+        allow get: if isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId);
+        allow create: if isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId)
+          && existsAfter(/databases/$(database)/documents/users/$(userId))
+          && isValidNutritionLog(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId)
+          && isValidNutritionLog(incoming(), userId)
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'dateKey',
+            'timeHHMM',
+            'mealType',
+            'summary',
+            'items',
+            'estimatedCaloriesKcal',
+            'estimatedProteinG',
+            'estimatedCarbsG',
+            'estimatedFatG',
+            'isEstimate',
+            'estimationBasis',
+            'inputMethod',
+            'notes',
+            'updatedAt'
+          ]);
+        allow delete: if isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId);
+      }
+
+      match /hydrationLogs/{entryId} {
+        allow list: if isValidId(userId)
+          && isOwner(userId)
+          && resource.data.ownerUid == request.auth.uid;
+        allow get: if isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId);
+        allow create: if isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId)
+          && existsAfter(/databases/$(database)/documents/users/$(userId))
+          && isValidHydrationLog(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId)
+          && isValidHydrationLog(incoming(), userId)
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'dateKey',
+            'timeHHMM',
+            'amountMl',
+            'beverageType',
+            'inputMethod',
+            'notes',
+            'updatedAt'
+          ]);
+        allow delete: if isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId);
+      }
+
+      match /activityLogs/{entryId} {
+        allow list: if isValidId(userId)
+          && isOwner(userId)
+          && resource.data.ownerUid == request.auth.uid;
+        allow get: if isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId);
+        allow create: if isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId)
+          && existsAfter(/databases/$(database)/documents/users/$(userId))
+          && isValidActivityLog(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId)
+          && isValidActivityLog(incoming(), userId)
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'dateKey',
+            'timeHHMM',
+            'activityName',
+            'category',
+            'durationMinutes',
+            'intensity',
+            'estimatedCaloriesBurned',
+            'isEstimate',
+            'inputMethod',
+            'notes',
+            'updatedAt'
+          ]);
+        allow delete: if isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId);
+      }
+
+      match /sleepLogs/{entryId} {
+        allow list: if isValidId(userId)
+          && isOwner(userId)
+          && resource.data.ownerUid == request.auth.uid;
+        allow get: if isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId);
+        allow create: if isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId)
+          && existsAfter(/databases/$(database)/documents/users/$(userId))
+          && isValidSleepLog(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId)
+          && isValidSleepLog(incoming(), userId)
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'dateKey',
+            'bedTime',
+            'wakeTime',
+            'durationMinutes',
+            'quality',
+            'awakeningsCount',
+            'inputMethod',
+            'notes',
+            'updatedAt'
+          ]);
+        allow delete: if isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId);
+      }
+
+      match /moodLogs/{entryId} {
+        allow list: if isValidId(userId)
+          && isOwner(userId)
+          && resource.data.ownerUid == request.auth.uid;
+        allow get: if isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId);
+        allow create: if isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId)
+          && existsAfter(/databases/$(database)/documents/users/$(userId))
+          && isValidMoodLog(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId)
+          && isValidMoodLog(incoming(), userId)
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'dateKey',
+            'timeHHMM',
+            'moodScore',
+            'energyScore',
+            'stressScore',
+            'tags',
+            'inputMethod',
+            'notes',
+            'updatedAt'
+          ]);
+        allow delete: if isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId);
+      }
+
+      match /bodyMetricLogs/{entryId} {
+        allow list: if isValidId(userId)
+          && isOwner(userId)
+          && resource.data.ownerUid == request.auth.uid;
+        allow get: if isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId);
+        allow create: if isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId)
+          && existsAfter(/databases/$(database)/documents/users/$(userId))
+          && isValidBodyMetricLog(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId)
+          && isValidBodyMetricLog(incoming(), userId)
+          && incoming().ownerUid == existing().ownerUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'dateKey',
+            'timeHHMM',
+            'weightKg',
+            'waistCm',
+            'hipCm',
+            'chestCm',
+            'armCm',
+            'thighCm',
+            'bodyFatPercent',
+            'inputMethod',
+            'notes',
+            'updatedAt'
+          ]);
+        allow delete: if isValidId(userId)
+          && isValidId(entryId)
+          && isOwner(userId);
       }
     }
   }

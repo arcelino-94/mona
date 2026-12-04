@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MONA</title>
+    <script>
+      (function () {
+        var path = window.location.pathname;
+        var segments = path.split('/').filter(Boolean);
+        var knownTabs = ['inicio', 'mona', 'diario', 'evolucao', 'perfil'];
+        var last = segments[segments.length - 1] || '';
+        var hash = knownTabs.indexOf(last.toLowerCase()) !== -1 ? '#' + last.toLowerCase() : window.location.hash || '';
+        if (segments.length >= 2 && knownTabs.indexOf(last.toLowerCase()) !== -1) {
+          var base = '/' + segments.slice(0, -1).join('/') + '/';
+          window.location.replace(base + window.location.search + hash);
+          return;
+        }
+        if (segments.length >= 1) {
+          var candidate = '/' + segments[0] + '/';
+          if (path !== candidate) {
+            window.location.replace(candidate + window.location.search + hash);
+            return;
+          }
+        }
+        window.location.replace('./' + hash);
+      })();
+    </script>
+  </head>
+  <body></body>
+</html>

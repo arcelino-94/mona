@@ -82,11 +82,118 @@ export interface UserDataBundle {
   preferences: UserPreferences;
 }
 
+export type RecordInputMethod =
+  | 'manual'
+  | 'text_ai'
+  | 'photo_ephemeral'
+  | 'audio_ephemeral'
+  | 'mixed_ephemeral';
+
+export type MealType = 'breakfast' | 'lunch' | 'dinner' | 'snack' | 'other';
+
+export type EstimationBasis =
+  | 'not_calculated'
+  | 'user_reported'
+  | 'visual_estimate'
+  | 'textual_estimate';
+
+export type BeverageType = 'water' | 'tea' | 'coffee' | 'electrolyte' | 'other';
+
+export type ActivityCategory =
+  | 'strength'
+  | 'cardio'
+  | 'mobility'
+  | 'sports'
+  | 'walk'
+  | 'other';
+
+export type ActivityIntensity = 'light' | 'moderate' | 'vigorous';
+
+export type RecordCollectionName =
+  | 'nutritionLogs'
+  | 'hydrationLogs'
+  | 'activityLogs'
+  | 'sleepLogs'
+  | 'moodLogs'
+  | 'bodyMetricLogs';
+
+export interface BaseRecordLog {
+  id: string;
+  ownerUid: string;
+  dateKey: string;
+  inputMethod: RecordInputMethod;
+  notes: string;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+}
+
+export interface NutritionLog extends BaseRecordLog {
+  timeHHMM: string;
+  mealType: MealType;
+  summary: string;
+  items: string[];
+  estimatedCaloriesKcal?: number;
+  estimatedProteinG?: number;
+  estimatedCarbsG?: number;
+  estimatedFatG?: number;
+  isEstimate: boolean;
+  estimationBasis: EstimationBasis;
+}
+
+export interface HydrationLog extends BaseRecordLog {
+  timeHHMM: string;
+  amountMl: number;
+  beverageType: BeverageType;
+}
+
+export interface ActivityLog extends BaseRecordLog {
+  timeHHMM: string;
+  activityName: string;
+  category: ActivityCategory;
+  durationMinutes: number;
+  intensity: ActivityIntensity;
+  estimatedCaloriesBurned?: number;
+  isEstimate: boolean;
+}
+
+export interface SleepLog extends BaseRecordLog {
+  bedTime: string;
+  wakeTime: string;
+  durationMinutes: number;
+  quality: 1 | 2 | 3 | 4 | 5;
+  awakeningsCount?: number;
+}
+
+export interface MoodLog extends BaseRecordLog {
+  timeHHMM: string;
+  moodScore: 1 | 2 | 3 | 4 | 5;
+  energyScore?: 1 | 2 | 3 | 4 | 5;
+  stressScore?: 1 | 2 | 3 | 4 | 5;
+  tags: string[];
+}
+
+export interface BodyMetricLog extends BaseRecordLog {
+  timeHHMM: string;
+  weightKg?: number;
+  waistCm?: number;
+  hipCm?: number;
+  chestCm?: number;
+  armCm?: number;
+  thighCm?: number;
+  bodyFatPercent?: number;
+}
+
 export interface PersonalityMeta {
   id: PersonalityStyle;
   label: string;
+  toneTag: string;
   shortDescription: string;
   sampleLine: string;
+  samples: {
+    morning: string;
+    hydration: string;
+    workout: string;
+  };
 }
 
 export const GOAL_OPTIONS: { id: string; label: string }[] = [
@@ -106,29 +213,53 @@ export const PERSONALITY_CATALOG: PersonalityMeta[] = [
   {
     id: 'carinhosa',
     label: 'Carinhosa',
-    shortDescription: 'Acolhedora, gentil, paciente e incentivadora em cada etapa.',
+    toneTag: 'Acolhimento e leveza',
+    shortDescription: 'Gentil, paciente e incentivadora em cada passo.',
     sampleLine:
       'Que bom te ver por aqui hoje. Vamos cuidar do seu ritmo com calma, um passo possível de cada vez.',
+    samples: {
+      morning: 'Bom dia! Dormiu bem? Hoje a gente vai no seu tempo, sem pressa nem culpa.',
+      hydration: 'Lembrete carinhoso de passar na cozinha e tomar um copo de água agora.',
+      workout: 'Mesmo vinte minutinhos de movimento já fazem diferença para o seu corpo hoje.',
+    },
   },
   {
     id: 'amiga',
     label: 'Amiga',
-    shortDescription: 'Natural, descontraída, próxima e bem-humorada no dia a dia.',
+    toneTag: 'Leve e bem-humorada',
+    shortDescription: 'Natural, próxima e descontraída no dia a dia.',
     sampleLine:
       'E aí, tudo certo? Já separou sua garrafinha de água hoje ou vamos precisar de um combinado novo?',
+    samples: {
+      morning: 'Acordou? Bora começar o dia sem drama — café, água e o básico bem feito.',
+      hydration: 'Ei, sua garrafinha mandou perguntar se ela ainda faz parte da sua vida.',
+      workout: 'Bora treinar hoje? Prometo que depois a sensação vale cada minuto.',
+    },
   },
   {
     id: 'treinadora',
     label: 'Treinadora',
-    shortDescription: 'Objetiva, disciplinada e orientada a metas claras e consistência.',
+    toneTag: 'Foco e consistência',
+    shortDescription: 'Objetiva, disciplinada e orientada a metas claras.',
     sampleLine:
       'Meta de hidratação definida e horário de treino no radar. Foco na execução do básico bem feito hoje.',
+    samples: {
+      morning: 'Plano do dia pronto. Priorize proteína no café da manhã e cumpra a janela de treino.',
+      hydration: 'Faltam copos para bater sua meta diária. Beba 300 ml agora e mantenha o ritmo.',
+      workout: 'Sessão marcada é sessão executada. Ajuste a carga, mantenha a técnica e registre.',
+    },
   },
   {
     id: 'acida',
     label: 'Ácida',
-    shortDescription: 'Irônica, provocadora e divertida, sem nunca humilhar ou constranger.',
+    toneTag: 'Irônica e provocadora',
+    shortDescription: 'Divertida e afiada, sem nunca passar do limite.',
     sampleLine:
       'Você já negociou com a preguiça três vezes hoje e ela ganhou todas. Vamos virar esse placar?',
+    samples: {
+      morning: 'Olha quem resolveu aparecer. Café tomado? Então vamos fingir maturidade hoje.',
+      hydration: 'Sua planta recebe mais água que você. Vai lá buscar um copo antes que eu insista.',
+      workout: 'O sofá não vai fugir se você sair por quarenta minutos. Vai lá e volta com história boa.',
+    },
   },
 ];

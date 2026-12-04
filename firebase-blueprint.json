@@ -272,6 +272,431 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "NutritionLog": {
+      "title": "NutritionLog",
+      "description": "Registro cronológico de refeição ou alimento com sinalização explícita de estimativa.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
+        },
+        "timeHHMM": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "mealType": {
+          "type": "string",
+          "enum": ["breakfast", "lunch", "dinner", "snack", "other"]
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "items": {
+          "type": "array"
+        },
+        "estimatedCaloriesKcal": {
+          "type": "number"
+        },
+        "estimatedProteinG": {
+          "type": "number"
+        },
+        "estimatedCarbsG": {
+          "type": "number"
+        },
+        "estimatedFatG": {
+          "type": "number"
+        },
+        "isEstimate": {
+          "type": "boolean"
+        },
+        "estimationBasis": {
+          "type": "string",
+          "enum": ["not_calculated", "user_reported", "visual_estimate", "textual_estimate"]
+        },
+        "inputMethod": {
+          "type": "string",
+          "enum": ["manual", "text_ai", "photo_ephemeral", "audio_ephemeral", "mixed_ephemeral"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "dateKey",
+        "timeHHMM",
+        "mealType",
+        "summary",
+        "items",
+        "isEstimate",
+        "estimationBasis",
+        "inputMethod",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "HydrationLog": {
+      "title": "HydrationLog",
+      "description": "Registro cronológico de ingestão de líquidos em mililitros.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
+        },
+        "timeHHMM": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "amountMl": {
+          "type": "integer"
+        },
+        "beverageType": {
+          "type": "string",
+          "enum": ["water", "tea", "coffee", "electrolyte", "other"]
+        },
+        "inputMethod": {
+          "type": "string",
+          "enum": ["manual", "text_ai", "photo_ephemeral", "audio_ephemeral", "mixed_ephemeral"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "dateKey",
+        "timeHHMM",
+        "amountMl",
+        "beverageType",
+        "inputMethod",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Registro cronológico de atividade física ou treino.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
+        },
+        "timeHHMM": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "activityName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "category": {
+          "type": "string",
+          "enum": ["strength", "cardio", "mobility", "sports", "walk", "other"]
+        },
+        "durationMinutes": {
+          "type": "integer"
+        },
+        "intensity": {
+          "type": "string",
+          "enum": ["light", "moderate", "vigorous"]
+        },
+        "estimatedCaloriesBurned": {
+          "type": "number"
+        },
+        "isEstimate": {
+          "type": "boolean"
+        },
+        "inputMethod": {
+          "type": "string",
+          "enum": ["manual", "text_ai", "photo_ephemeral", "audio_ephemeral", "mixed_ephemeral"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "dateKey",
+        "timeHHMM",
+        "activityName",
+        "category",
+        "durationMinutes",
+        "intensity",
+        "isEstimate",
+        "inputMethod",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SleepLog": {
+      "title": "SleepLog",
+      "description": "Registro cronológico de sono e percepção de descanso.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
+        },
+        "bedTime": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "wakeTime": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "durationMinutes": {
+          "type": "integer"
+        },
+        "quality": {
+          "type": "integer"
+        },
+        "awakeningsCount": {
+          "type": "integer"
+        },
+        "inputMethod": {
+          "type": "string",
+          "enum": ["manual", "text_ai", "photo_ephemeral", "audio_ephemeral", "mixed_ephemeral"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "dateKey",
+        "bedTime",
+        "wakeTime",
+        "durationMinutes",
+        "quality",
+        "inputMethod",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MoodLog": {
+      "title": "MoodLog",
+      "description": "Registro cronológico de humor, energia e estresse percebido.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
+        },
+        "timeHHMM": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "moodScore": {
+          "type": "integer"
+        },
+        "energyScore": {
+          "type": "integer"
+        },
+        "stressScore": {
+          "type": "integer"
+        },
+        "tags": {
+          "type": "array"
+        },
+        "inputMethod": {
+          "type": "string",
+          "enum": ["manual", "text_ai", "photo_ephemeral", "audio_ephemeral", "mixed_ephemeral"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "dateKey",
+        "timeHHMM",
+        "moodScore",
+        "tags",
+        "inputMethod",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BodyMetricLog": {
+      "title": "BodyMetricLog",
+      "description": "Registro cronológico de peso e medidas corporais para acompanhamento de evolução.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
+        },
+        "timeHHMM": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+        },
+        "weightKg": {
+          "type": "number"
+        },
+        "waistCm": {
+          "type": "number"
+        },
+        "hipCm": {
+          "type": "number"
+        },
+        "chestCm": {
+          "type": "number"
+        },
+        "armCm": {
+          "type": "number"
+        },
+        "thighCm": {
+          "type": "number"
+        },
+        "bodyFatPercent": {
+          "type": "number"
+        },
+        "inputMethod": {
+          "type": "string",
+          "enum": ["manual", "text_ai", "photo_ephemeral", "audio_ephemeral", "mixed_ephemeral"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "dateKey",
+        "timeHHMM",
+        "inputMethod",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -290,6 +715,30 @@
     "/users/{userId}/preferences/{docId}": {
       "schema": { "$ref": "#/entities/UserPreferences" },
       "description": "Preferências de personalidade da MONA, tema e notificações na abertura (documento singleton 'main')."
+    },
+    "/users/{userId}/nutritionLogs/{entryId}": {
+      "schema": { "$ref": "#/entities/NutritionLog" },
+      "description": "Registros cronológicos de alimentação e refeições do usuário."
+    },
+    "/users/{userId}/hydrationLogs/{entryId}": {
+      "schema": { "$ref": "#/entities/HydrationLog" },
+      "description": "Registros cronológicos de hidratação diária do usuário."
+    },
+    "/users/{userId}/activityLogs/{entryId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Registros cronológicos de treinos e atividade física do usuário."
+    },
+    "/users/{userId}/sleepLogs/{entryId}": {
+      "schema": { "$ref": "#/entities/SleepLog" },
+      "description": "Registros cronológicos de sono e qualidade do descanso."
+    },
+    "/users/{userId}/moodLogs/{entryId}": {
+      "schema": { "$ref": "#/entities/MoodLog" },
+      "description": "Registros cronológicos de humor, energia e estresse."
+    },
+    "/users/{userId}/bodyMetricLogs/{entryId}": {
+      "schema": { "$ref": "#/entities/BodyMetricLog" },
+      "description": "Série histórica cronológica de peso e medidas corporais."
     }
   }
 }

@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import React from 'react';
 import type { MonaTab } from '../../types/mona';
+import { MonaLogoMark } from '../mona/MonaIdentity';
 import { OfflineIndicator } from '../pwa/OfflineIndicator';
 import { PWAInstallButton } from '../pwa/PWAInstallButton';
 
@@ -46,9 +47,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       <aside className="hidden md:flex md:flex-col md:w-60 md:shrink-0 md:sticky md:top-0 md:h-screen bg-white dark:bg-[#1C1024] border-r border-[#E6DAEE] dark:border-[#3A2447] p-5 justify-between">
         <div className="space-y-8">
           <div className="px-2">
-            <span className="font-display text-2xl font-semibold tracking-tight text-[#5B2358] dark:text-[#E8D6F5]">
-              MONA
-            </span>
+            <MonaLogoMark />
           </div>
 
           <nav aria-label="Navegação principal" className="space-y-1.5">
@@ -69,7 +68,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 >
                   <Icon
                     className={`w-4 h-4 shrink-0 ${
-                      isActive ? 'text-[#C25970] dark:text-[#D96B84]' : ''
+                      isActive ? 'text-[#B3465F] dark:text-[#D96B84]' : ''
                     }`}
                     aria-hidden="true"
                   />
@@ -94,21 +93,20 @@ export const AppShell: React.FC<AppShellProps> = ({
           <button
             type="button"
             onClick={() => void onLogout()}
-            className="w-full flex items-center gap-3 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-medium text-[#C25970] dark:text-[#D96B84] hover:bg-[#C25970]/10 transition-colors cursor-pointer"
+            className="w-full flex items-center gap-3 min-h-[44px] px-3.5 py-2 rounded-xl text-xs font-medium text-[#B3465F] dark:text-[#D96B84] hover:bg-[#B3465F]/10 transition-colors cursor-pointer"
           >
             <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Sair e limpar cache</span>
+            <span>Sair da conta</span>
           </button>
         </div>
       </aside>
 
       {/* Main Column */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Top Bar: Mobile 52px + Desktop clean 3-zone header */}
         <header className="sticky top-0 z-30 h-13 md:h-16 bg-[#FAF7FB]/90 dark:bg-[#120A17]/90 backdrop-blur-md border-b border-[#E6DAEE] dark:border-[#3A2447] px-4 md:px-8 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="md:hidden font-display text-xl font-semibold text-[#5B2358] dark:text-[#E8D6F5] whitespace-nowrap shrink-0">
-              MONA
+            <span className="md:hidden">
+              <MonaLogoMark size="sm" />
             </span>
             <h1 className="hidden md:block text-sm font-semibold text-[#23112B] dark:text-[#F6EFF9] truncate">
               {activeItem.label}
@@ -137,7 +135,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         </main>
       </div>
 
-      {/* Mobile Bottom Tab Bar (Thumb Zone) */}
+      {/* Mobile Bottom Tab Bar */}
       <nav
         aria-label="Navegação inferior"
         className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-white/95 dark:bg-[#1C1024]/95 backdrop-blur-md border-t border-[#E6DAEE] dark:border-[#3A2447] grid grid-cols-5 items-center px-1"
@@ -153,7 +151,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               aria-current={isActive ? 'page' : undefined}
               className={`flex flex-col items-center justify-center min-h-[48px] rounded-xl transition-colors cursor-pointer ${
                 isActive
-                  ? 'text-[#C25970] dark:text-[#D96B84]'
+                  ? 'text-[#B3465F] dark:text-[#D96B84]'
                   : 'text-[#64506F] dark:text-[#B79FC9]'
               }`}
             >

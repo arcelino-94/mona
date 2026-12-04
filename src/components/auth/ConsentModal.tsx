@@ -31,7 +31,7 @@ export const ConsentModal: React.FC<ConsentModalProps> = ({
       setErrorMessage(
         err instanceof Error
           ? err.message
-          : 'Não foi possível registrar seu consentimento agora. Verifique sua conexão e tente novamente.'
+          : 'Não foi possível salvar suas escolhas. Tente novamente.'
       );
     }
   };
@@ -40,7 +40,7 @@ export const ConsentModal: React.FC<ConsentModalProps> = ({
     <div className="min-h-screen bg-[#FAF7FB] text-[#23112B] dark:bg-[#120A17] dark:text-[#F6EFF9] flex items-center justify-center p-4 sm:p-6">
       <form
         onSubmit={(e) => void handleSubmit(e)}
-        className="w-full max-w-xl rounded-3xl bg-white dark:bg-[#1C1024] border border-[#E6DAEE] dark:border-[#3A2447] p-6 sm:p-8 space-y-6"
+        className="w-full max-w-lg rounded-3xl bg-white dark:bg-[#1C1024] border border-[#E6DAEE] dark:border-[#3A2447] p-6 sm:p-8 space-y-6"
       >
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-2xl bg-[#F3ECF8] dark:bg-[#261630] flex items-center justify-center text-[#5B2358] dark:text-[#C9A7E8] shrink-0">
@@ -48,55 +48,50 @@ export const ConsentModal: React.FC<ConsentModalProps> = ({
           </div>
           <div>
             <p className="text-xs font-medium text-[#64506F] dark:text-[#B79FC9]">
-              Termos e LGPD · MONA
+              Privacidade e LGPD
             </p>
             <h1 className="font-display text-2xl font-semibold">
-              Antes de começarmos, {userName}
+              Antes de começar, {userName}
             </h1>
           </div>
         </div>
 
-        <div className="space-y-3 text-sm text-[#64506F] dark:text-[#B79FC9] leading-relaxed">
-          <p>
-            A <strong className="text-[#23112B] dark:text-[#F6EFF9]">MONA</strong> é uma ferramenta pessoal de organização de saúde, nutrição e autocuidado. Ela não substitui acompanhamento médico, nutricional ou psicológico, nem realiza diagnósticos clínicos.
-          </p>
-          <p>
-            Seus dados ficam isolados na sua conta Google. Em dispositivos compartilhados, sempre utilize o botão <strong className="text-[#23112B] dark:text-[#F6EFF9]">Sair</strong> ao finalizar para limpar o cache local do navegador e o armazenamento offline.
-          </p>
-        </div>
+        <p className="text-sm text-[#64506F] dark:text-[#B79FC9] leading-relaxed">
+          Seus registros são individuais e não substituem acompanhamento médico ou nutricional. Você controla seus consentimentos no Perfil a qualquer momento.
+        </p>
 
-        <div className="space-y-4 pt-2 border-t border-[#E6DAEE] dark:border-[#3A2447]">
-          <label className="flex items-start gap-3 cursor-pointer">
+        <div className="space-y-3 pt-2 border-t border-[#E6DAEE] dark:border-[#3A2447]">
+          <label className="flex items-start gap-3 p-3.5 rounded-2xl bg-[#FAF7FB] dark:bg-[#120A17] border border-[#E6DAEE] dark:border-[#3A2447] cursor-pointer">
             <input
               type="checkbox"
               checked={privacyChecked}
               onChange={(e) => setPrivacyChecked(e.target.checked)}
               required
-              className="mt-1 h-5 w-5 rounded border-[#B892D6] accent-[#5B2358] shrink-0"
+              className="mt-0.5 h-5 w-5 rounded border-[#B892D6] accent-[#5B2358] shrink-0"
             />
-            <span className="text-sm leading-relaxed">
-              <strong className="text-[#23112B] dark:text-[#F6EFF9]">
-                Aceito os Termos de Uso e a Política de Privacidade (obrigatório)
+            <span className="text-sm leading-snug">
+              <strong className="block text-[#23112B] dark:text-[#F6EFF9]">
+                Termos de Uso e Privacidade
               </strong>
-              <span className="block text-xs text-[#64506F] dark:text-[#B79FC9] mt-0.5">
-                Autorizo o armazenamento dos meus dados de conta e perfil de rotina exclusivamente associados ao meu UID no Cloud Firestore.
+              <span className="block text-xs text-[#64506F] dark:text-[#B79FC9] mt-1">
+                Essencial para salvar sua conta e preferências com segurança.
               </span>
             </span>
           </label>
 
-          <label className="flex items-start gap-3 cursor-pointer">
+          <label className="flex items-start gap-3 p-3.5 rounded-2xl bg-[#FAF7FB] dark:bg-[#120A17] border border-[#E6DAEE] dark:border-[#3A2447] cursor-pointer">
             <input
               type="checkbox"
               checked={healthChecked}
               onChange={(e) => setHealthChecked(e.target.checked)}
-              className="mt-1 h-5 w-5 rounded border-[#B892D6] accent-[#C25970] shrink-0"
+              className="mt-0.5 h-5 w-5 rounded border-[#B892D6] accent-[#C25970] shrink-0"
             />
-            <span className="text-sm leading-relaxed">
-              <strong className="text-[#23112B] dark:text-[#F6EFF9]">
-                Consentimento específico para dados sensíveis de saúde (opcional)
+            <span className="text-sm leading-snug">
+              <strong className="block text-[#23112B] dark:text-[#F6EFF9]">
+                Dados sensíveis de saúde · Opcional
               </strong>
-              <span className="block text-xs text-[#64506F] dark:text-[#B79FC9] mt-0.5">
-                Autorizo armazenar voluntariamente condições de saúde, medicamentos, lesões e limitações físicas (LGPD Art. 11). Você pode alterar isso ou revogar a qualquer momento no Perfil.
+              <span className="block text-xs text-[#64506F] dark:text-[#B79FC9] mt-1">
+                Autoriza registrar condições, medicamentos e limitações físicas.
               </span>
             </span>
           </label>
@@ -111,22 +106,22 @@ export const ConsentModal: React.FC<ConsentModalProps> = ({
           </p>
         )}
 
-        <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 pt-2">
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 pt-1">
           <button
             type="button"
             disabled={submitting}
             onClick={() => void onLogout()}
-            className="min-h-[44px] px-4 py-2 rounded-xl border border-[#E6DAEE] dark:border-[#3A2447] text-sm font-medium text-[#64506F] dark:text-[#B79FC9] hover:text-[#23112B] dark:hover:text-[#F6EFF9] cursor-pointer"
+            className="min-h-[44px] px-4 py-2 rounded-xl border border-[#E6DAEE] dark:border-[#3A2447] text-sm font-medium text-[#64506F] dark:text-[#B79FC9] hover:text-[#23112B] dark:hover:text-[#F6EFF9] cursor-pointer whitespace-nowrap"
           >
-            Sair e limpar cache local
+            Sair
           </button>
 
           <button
             type="submit"
             disabled={!privacyChecked || submitting}
-            className="min-h-[44px] px-6 py-2.5 rounded-xl bg-[#B3465F] hover:bg-[#9C3A51] dark:bg-[#D96B84] dark:hover:bg-[#E07C93] disabled:opacity-50 text-white dark:text-[#19091B] text-sm font-semibold transition-colors cursor-pointer"
+            className="min-h-[44px] px-6 py-2.5 rounded-xl bg-[#B3465F] hover:bg-[#9C3A51] dark:bg-[#D96B84] dark:hover:bg-[#E07C93] disabled:opacity-50 text-white dark:text-[#19091B] text-sm font-semibold transition-colors cursor-pointer whitespace-nowrap"
           >
-            {submitting ? 'Salvando consentimento...' : 'Confirmar e continuar'}
+            {submitting ? 'Salvando...' : 'Continuar'}
           </button>
         </div>
       </form>
